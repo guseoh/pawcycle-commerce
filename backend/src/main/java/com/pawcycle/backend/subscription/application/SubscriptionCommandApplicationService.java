@@ -119,6 +119,8 @@ class SubscriptionCommandApplicationService {
     if (!fingerprint.equals(stored.fingerprint()))
       throw new SubscriptionFailure(SubscriptionFailure.Kind.CONFLICT, "IDEMPOTENCY_KEY_REUSED", "동일 key에 다른 요청 본문을 사용할 수 없습니다.");
     SubscriptionReadModel.Detail body = support.responseBody(stored.bodyJson());
+    reservations.updateStoredCommandBody(
+        memberId, subscriptionId, command, key, support.bodyJson(body));
     return new SubscriptionOperationResult(
         stored.status(), body, stored.location(), stored.etag(), true);
   }

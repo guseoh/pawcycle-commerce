@@ -36,7 +36,7 @@ public class QuickReorderPersistenceAdapter {
         .setParameter(1, memberId).setParameter(2, idempotencyKey));
     if (existing != null) {
       if (existing.sourceOrderId() != sourceOrderId) {
-        throw new CommerceException(409, "IDEMPOTENCY_KEY_CONFLICT", "Idempotency-Key媛 ?ㅻⅨ 二쇰Ц???ъ슜?섏뿀?듬땲??");
+        throw new CommerceException(409, "IDEMPOTENCY_KEY_CONFLICT", "Idempotency-Key가 다른 주문에 사용되었습니다.");
       }
       return codec.decode(existing.responseJson());
     }
@@ -44,7 +44,7 @@ public class QuickReorderPersistenceAdapter {
           .setParameter(1, sourceOrderId)
           .setParameter(2, memberId).getSingleResult()
         != 1) {
-      throw new CommerceException(404, "ORDER_NOT_FOUND", "?붿껌??由ъ냼?ㅻ? 李얠쓣 ???놁뒿?덈떎.");
+      throw new CommerceException(404, "ORDER_NOT_FOUND", "요청한 리소스를 찾을 수 없습니다.");
     }
     CartLock cart = lockCart(memberId);
     List<SourceItem> sourceItems = query(
@@ -89,7 +89,7 @@ public class QuickReorderPersistenceAdapter {
           .setParameter(5, resultCartVersion)
           .setParameter(6, now(), timestampType()).executeUpdate();
     } catch (Exception exception) {
-      throw new IllegalStateException("Quick Reorder 寃곌낵瑜???ν븷 ???놁뒿?덈떎.", exception);
+      throw new IllegalStateException("Quick Reorder 결과를 저장할 수 없습니다.", exception);
     }
     return result;
   }
@@ -97,7 +97,7 @@ public class QuickReorderPersistenceAdapter {
   private void lockMember(long memberId) {
     Long locked = one(query("SELECT id FROM members WHERE id=?1 FOR UPDATE", Long.class)
         .setParameter(1, memberId));
-    if (locked == null) throw new CommerceException(404, "MEMBER_NOT_FOUND", "?붿껌??由ъ냼?ㅻ? 李얠쓣 ???놁뒿?덈떎.");
+    if (locked == null) throw new CommerceException(404, "MEMBER_NOT_FOUND", "요청한 리소스를 찾을 수 없습니다.");
   }
 
   private CartLock lockCart(long memberId) {

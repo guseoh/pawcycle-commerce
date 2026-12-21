@@ -4,46 +4,47 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
 /** Pure domain policy determining which post-order customer actions are eligible. */
 public final class OrderActionPolicy {
   private OrderActionPolicy() {}
 
   public static boolean canRequestCancellation(
-      String orderStatus, String deliveryStatus, boolean hasCancellation, boolean hasReturn) {
+      String orderStatus, String deliveryStatus, boolean hasCancellation) {
     return "PAID".equals(orderStatus)
         && "PREPARING".equals(deliveryStatus)
-        && !hasCancellation
-        && !hasReturn;
+        && !hasCancellation;
   }
 
   public static boolean canRequestReturn(
       String deliveryStatus,
       Instant deliveredAt,
-      Instant now,
+      Supplier<Instant> nowSupplier,
       int returnRequestDays,
-      boolean hasReturn,
-      boolean hasCancellation) {
-    if (!"DELIVERED".equals(deliveryStatus) || deliveredAt == null || hasReturn || hasCancellation) {
+      boolean hasReturn) {
+    if (deliveredAt == null) {
       return false;
     }
-    return !deliveredAt.plus(returnRequestDays, ChronoUnit.DAYS).isBefore(now);
+    boolean returnWindowOpen =
+        !deliveredAt.plus(returnRequestDays, ChronoUnit.DAYS).isBefore(nowSupplier.get());
+    return "DELIVERED".equals(deliveryStatus) && returnWindowOpen && !hasReturn;
   }
 
   public static List<String> availableActions(
       String orderStatus,
       String deliveryStatus,
       Instant deliveredAt,
-      Instant now,
+      Supplier<Instant> nowSupplier,
       int returnRequestDays,
       boolean hasCancellation,
       boolean hasReturn) {
     List<String> actions = new ArrayList<>();
-    if (canRequestCancellation(orderStatus, deliveryStatus, hasCancellation, hasReturn)) {
+    if (canRequestCancellation(orderStatus, deliveryStatus, hasCancellation)) {
       actions.add("REQUEST_CANCELLATION");
     }
     if (canRequestReturn(
-        deliveryStatus, deliveredAt, now, returnRequestDays, hasReturn, hasCancellation)) {
+        deliveryStatus, deliveredAt, nowSupplier, returnRequestDays, hasReturn)) {
       actions.add("REQUEST_RETURN");
     }
     return actions;

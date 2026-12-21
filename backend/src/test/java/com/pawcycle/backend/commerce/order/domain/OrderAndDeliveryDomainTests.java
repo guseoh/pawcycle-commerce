@@ -57,25 +57,26 @@ class OrderAndDeliveryDomainTests {
   }
 
   @Test
-  void orderActionPolicyEnforcesMutualExclusionAndReturnWindow() {
+  void orderActionPolicyEnforcesCancellationAndReturnWindowLazily() {
     Instant deliveredAt = Instant.parse("2026-12-15T00:00:00Z");
     Instant withinWindow = deliveredAt.plus(7, ChronoUnit.DAYS);
     Instant afterWindow = deliveredAt.plus(8, ChronoUnit.DAYS);
 
     assertThat(
-            OrderActionPolicy.availableActions("PAID", "PREPARING", null, withinWindow, 7, false, false))
+            OrderActionPolicy.availableActions(
+                "PAID", "PREPARING", null, () -> { throw new AssertionError("clock should not be sampled"); }, 7, false, false))
         .containsExactly("REQUEST_CANCELLATION");
     assertThat(
-            OrderActionPolicy.availableActions("PAID", "PREPARING", null, withinWindow, 7, false, true))
+            OrderActionPolicy.availableActions("PAID", "PREPARING", null, () -> withinWindow, 7, true, false))
         .isEmpty();
     assertThat(
-            OrderActionPolicy.availableActions("PAID", "DELIVERED", deliveredAt, withinWindow, 7, false, false))
+            OrderActionPolicy.availableActions("PAID", "DELIVERED", deliveredAt, () -> withinWindow, 7, false, false))
         .containsExactly("REQUEST_RETURN");
     assertThat(
-            OrderActionPolicy.availableActions("PAID", "DELIVERED", deliveredAt, afterWindow, 7, false, false))
+            OrderActionPolicy.availableActions("PAID", "DELIVERED", deliveredAt, () -> afterWindow, 7, false, false))
         .isEmpty();
     assertThat(
-            OrderActionPolicy.availableActions("PAID", "DELIVERED", deliveredAt, withinWindow, 7, true, false))
+            OrderActionPolicy.availableActions("PAID", "DELIVERED", deliveredAt, () -> withinWindow, 7, false, true))
         .isEmpty();
   }
 

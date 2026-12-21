@@ -14,13 +14,17 @@ class InteractionExceptionHandler {
   private static final Logger log = LoggerFactory.getLogger(InteractionExceptionHandler.class);
 
   @ExceptionHandler(InteractionException.class)
-  ResponseEntity<ApiErrorResponse> handle(InteractionException exception) {
+  ResponseEntity<InteractionErrorResponse> handle(InteractionException exception) {
     return ResponseEntity.status(exception.status())
-        .body(ApiErrorResponse.withoutFieldErrors(exception.code(), exception.getMessage()));
+        .body(new InteractionErrorResponse(exception.code(), exception.getMessage()));
   }
 
   @ExceptionHandler(Exception.class)
-  ResponseEntity<ApiErrorResponse> unexpected(Exception exception) throws Exception {
-    return UnexpectedErrors.internalError(log, "interaction", exception);
+  ResponseEntity<InteractionErrorResponse> unexpected(Exception exception) throws Exception {
+    ResponseEntity<ApiErrorResponse> response =
+        UnexpectedErrors.internalError(log, "interaction", exception);
+    ApiErrorResponse body = response.getBody();
+    return ResponseEntity.status(response.getStatusCode())
+        .body(new InteractionErrorResponse(body.code(), body.message()));
   }
 }

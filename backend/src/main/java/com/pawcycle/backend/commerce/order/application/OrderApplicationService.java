@@ -72,7 +72,7 @@ public class OrderApplicationService {
             view.status(),
             delivery == null ? null : delivery.status(),
             deliveredAt == null ? null : deliveredAt.toInstant(),
-            clock.instant(),
+            clock::instant,
             returnRequestDays,
             view.cancellation() != null,
             view.returnRequest() != null);
