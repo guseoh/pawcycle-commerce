@@ -5,7 +5,7 @@ import com.pawcycle.backend.common.external.ExternalCall;
 import com.pawcycle.backend.common.external.ExternalCallFailures;
 import com.pawcycle.backend.commerce.audit.application.AdminAuditService;
 import com.pawcycle.backend.commerce.billing.application.SubscriptionBillingService;
-import com.pawcycle.backend.commerce.billing.infrastructure.toss.TossBillingAdapter;
+import com.pawcycle.backend.commerce.billing.application.TossBillingAdapter;
 import com.pawcycle.backend.commerce.common.error.CommerceException;
 import com.pawcycle.backend.commerce.delivery.application.DeliveryService;
 import com.pawcycle.backend.commerce.inventory.application.InventoryService;
@@ -158,16 +158,18 @@ public class PaymentReconciliationService {
     if (!billingProcessing && !"UNKNOWN".equals(payment.status())) return false;
     if ("SUCCEEDED".equals(observed.status())) {
       Timestamp paidAt = Timestamp.from(clock.instant());
-      for (PaymentReconciliationPersistenceAdapter.OrderItem item : payments.findOrderItems(payment.orderId())) {
-        inventory.deduct(item.skuId(), item.quantity(), paymentId);
-      }
+      OrderPaymentSettlementService settlement =
+          new OrderPaymentSettlementService(inventory, deliveries, membershipReevaluation, notifications);
+      settlement.deductInventory(
+          payments.findOrderItems(payment.orderId()).stream()
+              .map(item -> new OrderPaymentSettlementService.SettledItem(item.skuId(), item.quantity()))
+              .toList(),
+          paymentId);
       payments.markSucceeded(paymentId, observed.providerStatus(), paidAt);
       payments.markOrderPaid(payment.orderId(), paidAt);
-      deliveries.createPreparing(payment.orderId());
       payments.useReservedCoupon(payment.orderId(), paidAt);
       if ("ONE_TIME".equals(payment.source())) payments.consumeCart(payment.memberId(), payment.orderId());
-      membershipReevaluation.request(payment.memberId());
-      notifications.create(payment.memberId(), "ORDER_PAID", "ORDER", payment.orderId());
+      settlement.finalizeOrderPaidSideEffects(payment.orderId(), payment.memberId());
     } else if ("FAILED".equals(observed.status())) {
       if ("BILLING".equals(payment.type())) {
         if (adminId != null) audits.append(adminId, "PAYMENT_RECONCILE", "PAYMENT", paymentId);

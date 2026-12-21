@@ -17,7 +17,7 @@ import com.pawcycle.backend.commerce.audit.application.AdminAuditService;
 import com.pawcycle.backend.commerce.cancellation.application.CancellationService;
 import com.pawcycle.backend.commerce.common.error.CommerceException;
 import com.pawcycle.backend.commerce.refund.application.RefundService;
-import com.pawcycle.backend.commerce.refund.infrastructure.toss.TossRefundAdapter;
+import com.pawcycle.backend.commerce.refund.application.TossRefundAdapter;
 import com.pawcycle.backend.commerce.refund.persistence.RefundPersistenceAdapter;
 import com.pawcycle.backend.commerce.returning.application.ReturnService;
 import com.pawcycle.backend.support.AfterSalesFixtures;

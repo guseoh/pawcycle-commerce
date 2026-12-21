@@ -27,7 +27,7 @@ public class SubscriptionShippingPersistenceAdapter {
             "SELECT COUNT(*) FROM subscriptions WHERE id=:subscription AND member_id=:member", Long.class)
         .setHibernateFlushMode(FlushMode.COMMIT).setParameter("subscription", subscriptionId)
         .setParameter("member", memberId).getSingleResult() != 1) {
-      throw new CommerceException(404, "SUBSCRIPTION_NOT_FOUND", "요청한 리소스를 찾을 수 없습니다.");
+      throw new CommerceException(404, "SUBSCRIPTION_NOT_FOUND", "?붿껌??由ъ냼?ㅻ? 李얠쓣 ???놁뒿?덈떎.");
     }
     long future =
         entities.unwrap(Session.class).createNativeQuery(
@@ -41,7 +41,7 @@ public class SubscriptionShippingPersistenceAdapter {
             .setParameter("subscription", subscriptionId).getSingleResult();
     if (future == 0) {
       throw new CommerceException(
-          409, "SUBSCRIPTION_SHIPPING_NOT_CHANGEABLE", "변경 가능한 미래 Schedule이 없습니다.");
+          409, "SUBSCRIPTION_SHIPPING_NOT_CHANGEABLE", "蹂寃?媛?ν븳 誘몃옒 Schedule???놁뒿?덈떎.");
     }
     Timestamp now = Timestamp.from(clock.instant());
     mutation(
@@ -88,7 +88,7 @@ public class SubscriptionShippingPersistenceAdapter {
 
   // Shared descriptors are stateless and preserve the existing JDBC Timestamp binder.
   private static final BasicTypeImpl<Timestamp> LEGACY_TIMESTAMP_TYPE =
-      new BasicTypeImpl<>(JdbcTimestampJavaType.INSTANCE, new SubscriptionShippingTimestampJdbcType());
+      new BasicTypeImpl<>(JdbcTimestampJavaType.INSTANCE, com.pawcycle.backend.foundation.persistence.LegacyTimestampJdbcType.INSTANCE);
 
   private static BasicTypeImpl<Timestamp> timestampType() {
     return LEGACY_TIMESTAMP_TYPE;

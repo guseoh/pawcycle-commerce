@@ -46,7 +46,8 @@ export function NotificationScreen() {
     setMessage(null);
     try {
       await auth.executeWithCsrf((csrf) => notificationApi.markAllRead(csrf));
-      await refresh();
+      const nowIso = new Date().toISOString();
+      setItems((current) => current ? current.map((item) => item.readAt ? item : { ...item, readAt: nowIso }) : current);
     } catch (reason) {
       setMessage(reason instanceof ApiError ? reason.message : "알림을 읽음 처리하지 못했습니다.");
     } finally {
@@ -59,7 +60,8 @@ export function NotificationScreen() {
     setMessage(null);
     try {
       await auth.executeWithCsrf((csrf) => notificationApi.markRead(id, csrf));
-      await refresh();
+      const nowIso = new Date().toISOString();
+      setItems((current) => current ? current.map((item) => item.notificationId === id ? { ...item, readAt: item.readAt ?? nowIso } : item) : current);
     } catch (reason) {
       setMessage(reason instanceof ApiError ? reason.message : "알림을 읽음 처리하지 못했습니다.");
     } finally {

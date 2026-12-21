@@ -8,7 +8,6 @@ import com.querydsl.jpa.impl.JPAQueryFactory;
 import jakarta.persistence.EntityManager;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.function.LongSupplier;
@@ -76,6 +75,6 @@ public final class PaymentPersistenceQueries {
   /** Preserve the old no-Calendar Timestamp wall clock with existing UTC-Calendar mappings. */
   public static LocalDateTime jdbcTime(Timestamp value) {
     if (value == null) return null;
-    return LocalDateTime.ofInstant(value.toLocalDateTime().toInstant(ZoneOffset.UTC), ZoneId.systemDefault());
+    return LocalDateTime.ofInstant(value.toInstant(), ZoneOffset.UTC);
   }
 }

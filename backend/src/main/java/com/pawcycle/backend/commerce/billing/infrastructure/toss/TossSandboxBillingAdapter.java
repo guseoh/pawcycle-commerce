@@ -1,5 +1,7 @@
 package com.pawcycle.backend.commerce.billing.infrastructure.toss;
 
+import com.pawcycle.backend.commerce.billing.application.TossBillingAdapter;
+
 import com.pawcycle.backend.commerce.common.error.CommerceException;
 
 import java.math.BigDecimal;

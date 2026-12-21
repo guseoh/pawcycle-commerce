@@ -5,7 +5,7 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.junit.jupiter.api.extension.ExtendWith;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import com.pawcycle.backend.common.external.ExternalCallFailures;
-import com.pawcycle.backend.commerce.billing.infrastructure.toss.TossBillingAdapter;
+import com.pawcycle.backend.commerce.billing.application.TossBillingAdapter;
 import com.pawcycle.backend.commerce.delivery.application.DeliveryService;
 import com.pawcycle.backend.commerce.inventory.application.InventoryService;
 import com.pawcycle.backend.commerce.membership.application.MembershipReevaluationService;

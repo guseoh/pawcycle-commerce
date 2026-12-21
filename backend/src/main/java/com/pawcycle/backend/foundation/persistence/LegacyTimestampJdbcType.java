@@ -1,21 +1,39 @@
-package com.pawcycle.backend.subscription.persistence;
+package com.pawcycle.backend.foundation.persistence;
 
 import java.sql.CallableStatement;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
+import org.hibernate.type.descriptor.ValueBinder;
 import org.hibernate.type.descriptor.ValueExtractor;
 import org.hibernate.type.descriptor.WrapperOptions;
 import org.hibernate.type.descriptor.java.JavaType;
+import org.hibernate.type.descriptor.jdbc.BasicBinder;
 import org.hibernate.type.descriptor.jdbc.BasicExtractor;
 import org.hibernate.type.descriptor.jdbc.TimestampJdbcType;
 
-/**
- * Preserves the historical command-history read contract: MySQL DATETIME is extracted with
- * getTimestamp() without a Calendar, then rendered in Seoul. Hibernate's global UTC Calendar
- * changes that result in a Seoul JVM. Scope this compatibility extraction to the immutable history
- * read column; command writes and all other temporal mappings keep their existing configuration.
- */
-public final class SubscriptionHistoryTimestampJdbcType extends TimestampJdbcType {
+/** Shared Hibernate JDBC type keeping legacy Timestamp binding independent of global UTC Calendar. */
+public final class LegacyTimestampJdbcType extends TimestampJdbcType {
+  public static final LegacyTimestampJdbcType INSTANCE = new LegacyTimestampJdbcType();
+
+  @Override
+  public <X> ValueBinder<X> getBinder(JavaType<X> javaType) {
+    return new BasicBinder<>(javaType, this) {
+      @Override
+      protected void doBind(PreparedStatement statement, X value, int index, WrapperOptions options)
+          throws SQLException {
+        statement.setTimestamp(index, javaType.unwrap(value, Timestamp.class, options));
+      }
+
+      @Override
+      protected void doBind(CallableStatement statement, X value, String name, WrapperOptions options)
+          throws SQLException {
+        statement.setTimestamp(name, javaType.unwrap(value, Timestamp.class, options));
+      }
+    };
+  }
+
   @Override
   public <X> ValueExtractor<X> getExtractor(JavaType<X> javaType) {
     return new BasicExtractor<>(javaType, this) {

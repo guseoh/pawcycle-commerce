@@ -1,6 +1,5 @@
 package com.pawcycle.backend.common.security;
 
-import com.pawcycle.backend.member.application.MemberAuthenticationProvider;
 import java.util.List;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest;
@@ -8,6 +7,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -99,9 +99,8 @@ public class SecurityConfig {
   }
 
   @Bean
-  AuthenticationManager authenticationManager(
-      MemberAuthenticationProvider memberAuthenticationProvider) {
-    return new ProviderManager(memberAuthenticationProvider);
+  AuthenticationManager authenticationManager(AuthenticationProvider authenticationProvider) {
+    return new ProviderManager(authenticationProvider);
   }
 
   @Bean

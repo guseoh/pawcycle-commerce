@@ -125,18 +125,20 @@ public class PaymentApplicationService {
    * from the request recorded here (PAYMENT-MEMBERSHIP-001).
    */
   void applyNormalSuccess(long paymentId, long orderId, String paymentKey) {
-    for (PaymentPersistenceAdapter.OrderItem item : payments.findOrderItems(orderId)) {
-      inventoryService.deduct(item.skuId(), item.quantity(), paymentId);
-    }
+    OrderPaymentSettlementService settlement =
+        new OrderPaymentSettlementService(
+            inventoryService, deliveryService, membershipReevaluation, notificationService);
+    settlement.deductInventory(
+        payments.findOrderItems(orderId).stream()
+            .map(item -> new OrderPaymentSettlementService.SettledItem(item.skuId(), item.quantity()))
+            .toList(),
+        paymentId);
     payments.markSucceeded(paymentId, paymentKey);
     payments.markOrderPaid(orderId);
-    deliveryService.createPreparing(orderId);
     payments.useReservedCoupon(orderId);
-    notificationService.create(payments.findMemberId(orderId), "ORDER_PAID", "ORDER", orderId);
-    payments.consumeCart(payments.findMemberId(orderId), orderId);
-    // Only a request here: evaluating the grade inside this transaction could deadlock on the
-    // first membership row and roll the whole confirmation back (PAYMENT-MEMBERSHIP-001).
-    membershipReevaluation.request(payments.findMemberId(orderId));
+    long memberId = payments.findMemberId(orderId);
+    payments.consumeCart(memberId, orderId);
+    settlement.finalizeOrderPaidSideEffects(orderId, memberId);
   }
 
   private PaymentResult markProviderUnknown(long paymentId) {

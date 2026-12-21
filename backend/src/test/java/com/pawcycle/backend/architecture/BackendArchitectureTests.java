@@ -45,6 +45,27 @@ class BackendArchitectureTests {
   }
 
   @Test
+  void catchAllControllerAdvicesMustDelegateToUnexpectedErrors() {
+    JavaClasses classes = new ClassFileImporter().importPath(Path.of("build/classes/java/main"));
+    Set<String> bypasses = new TreeSet<>();
+    for (JavaClass type : classes) {
+      if (!type.getName().startsWith(ROOT)) continue;
+      if (!type.isAnnotatedWith("org.springframework.web.bind.annotation.RestControllerAdvice")) continue;
+      boolean catchesGenericException = type.getMethods().stream()
+          .filter(method -> method.isAnnotatedWith("org.springframework.web.bind.annotation.ExceptionHandler"))
+          .anyMatch(method -> method.getRawParameterTypes().stream()
+              .anyMatch(param -> param.getName().equals("java.lang.Exception")));
+      if (!catchesGenericException) continue;
+      boolean usesUnexpectedErrors = type.getDirectDependenciesFromSelf().stream()
+          .anyMatch(dep -> dep.getTargetClass().getName().equals(ROOT + "common.error.UnexpectedErrors"));
+      if (!usesUnexpectedErrors) bypasses.add(type.getName());
+    }
+    assertThat(bypasses)
+        .as("Every @RestControllerAdvice catching Exception.class must use UnexpectedErrors.internalError()")
+        .isEmpty();
+  }
+
+  @Test
   void directRuntimeJdbcOwnersRemainWithinTheT12Remainder() {
     JavaClasses classes = new ClassFileImporter().importPath(Path.of("build/classes/java/main"));
     Set<String> owners = new TreeSet<>();
@@ -92,6 +113,10 @@ class BackendArchitectureTests {
       if (target.equals("org.springframework.jdbc.core.JdbcTemplate")
           || target.equals("jakarta.persistence.EntityManager")) result.add("application-sql");
       if (internal && inLayer(target, "api")) result.add("application-api");
+      if (internal && inLayer(target, "infrastructure")) result.add("application-infrastructure");
+    }
+    if (origin.startsWith(ROOT + "common.") && target.startsWith(ROOT + "member.")) {
+      result.add("common-member");
     }
     if (inLayer(origin, "domain") && internal
         && (inLayer(target, "api") || inLayer(target, "infrastructure"))) result.add("domain-adapter");

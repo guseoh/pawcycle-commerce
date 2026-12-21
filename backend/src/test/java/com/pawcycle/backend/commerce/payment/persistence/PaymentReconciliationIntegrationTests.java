@@ -18,7 +18,7 @@ import com.pawcycle.backend.member.address.application.MemberAddressApplicationS
 import com.pawcycle.backend.member.address.application.MemberAddressCommand;
 import com.pawcycle.backend.commerce.payment.application.PaymentReconciliationService;
 import com.pawcycle.backend.commerce.payment.application.TossPaymentAdapter;
-import com.pawcycle.backend.commerce.billing.infrastructure.toss.TossBillingAdapter;
+import com.pawcycle.backend.commerce.billing.application.TossBillingAdapter;
 import com.pawcycle.backend.commerce.common.error.CommerceException;
 import com.pawcycle.backend.commerce.notification.application.NotificationService;
 import com.pawcycle.backend.commerce.order.application.OrderApplicationService;

@@ -8,7 +8,6 @@ import com.pawcycle.backend.commerce.common.error.CommerceException;
 import com.pawcycle.backend.commerce.membership.application.MembershipReevaluationService;
 import com.pawcycle.backend.commerce.metrics.application.CommerceMetrics;
 import com.pawcycle.backend.commerce.notification.application.NotificationService;
-import com.pawcycle.backend.commerce.refund.infrastructure.toss.TossRefundAdapter;
 
 import com.pawcycle.backend.commerce.refund.persistence.RefundPersistenceAdapter;
 import io.micrometer.core.instrument.Timer;
@@ -59,6 +58,9 @@ public class RefundService {
               if (!"READY".equals(row.status())) {
                 throw new CommerceException(409, "REFUND_STATE_CONFLICT", "준비된 환불만 처리할 수 있습니다.");
               }
+              if (row.amount().signum() != 0 && !provider.isConfigured()) {
+                throw unavailable();
+              }
               refunds.markProcessing(id);
               return row;
             });
@@ -66,7 +68,6 @@ public class RefundService {
     if (work.amount().signum() == 0) {
       result = new TossRefundAdapter.RefundResult("SUCCEEDED", "ZERO_AMOUNT");
     } else {
-      if (!provider.isConfigured()) throw unavailable();
       Timer.Sample sample = metrics.timer();
       try {
         result = provider.refund(work.idempotencyKey(), work.amount());
@@ -77,7 +78,7 @@ public class RefundService {
         metrics.stop(sample, "refund.provider");
       }
     }
-    return complete(id, result, adminId, "REFUND_PROCESS");
+    return complete(id, result, adminId, "REFUND_PROCESS", false);
   }
 
   public RefundResult retry(long id) {
@@ -132,11 +133,15 @@ public class RefundService {
     } finally {
       metrics.stop(sample, "refund.provider");
     }
-    return complete(id, result, adminId, "REFUND_RECONCILE");
+    return complete(id, result, adminId, "REFUND_RECONCILE", true);
   }
 
   private RefundResult complete(
-      long id, TossRefundAdapter.RefundResult result, Long adminId, String auditAction) {
+      long id,
+      TossRefundAdapter.RefundResult result,
+      Long adminId,
+      String auditAction,
+      boolean keepExistingStateOnUnknown) {
     RefundResult completed = transaction.execute(
         status -> {
           RefundPersistenceAdapter.CompletionTarget row = refunds.findForCompletion(id);
@@ -148,7 +153,7 @@ public class RefundService {
           if (!"SUCCEEDED".equals(state) && !"FAILED".equals(state) && !"UNKNOWN".equals(state)) {
             state = "UNKNOWN";
           }
-          if ("UNKNOWN".equals(state)) state = row.status();
+          if ("UNKNOWN".equals(state) && keepExistingStateOnUnknown) state = row.status();
           refunds.complete(id, state, result.providerStatus(), "FAILED".equals(state) ? "TOSS_REJECTED" : null);
           if ("SUCCEEDED".equals(state)) {
             refunds.releaseCoupon(row.orderId());

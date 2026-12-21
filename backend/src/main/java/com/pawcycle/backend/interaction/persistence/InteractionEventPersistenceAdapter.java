@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class InteractionEventPersistenceAdapter {
   private static final BasicTypeImpl<Timestamp> LEGACY_TIMESTAMP_TYPE =
-      new BasicTypeImpl<>(JdbcTimestampJavaType.INSTANCE, new InteractionTimestampJdbcType());
+      new BasicTypeImpl<>(JdbcTimestampJavaType.INSTANCE, com.pawcycle.backend.foundation.persistence.LegacyTimestampJdbcType.INSTANCE);
   private final EntityManager entities;
 
   InteractionEventPersistenceAdapter(EntityManager entities) {

@@ -5,12 +5,12 @@ import com.pawcycle.backend.common.external.ExternalCall;
 import com.pawcycle.backend.common.external.ExternalCallFailures;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.pawcycle.backend.commerce.billing.infrastructure.toss.TossBillingAdapter;
 import com.pawcycle.backend.commerce.common.error.CommerceException;
 import com.pawcycle.backend.commerce.delivery.application.DeliveryService;
 import com.pawcycle.backend.commerce.inventory.application.InventoryService;
 import com.pawcycle.backend.commerce.membership.application.MembershipReevaluationService;
 import com.pawcycle.backend.commerce.notification.application.NotificationService;
+import com.pawcycle.backend.commerce.payment.application.OrderPaymentSettlementService;
 import com.pawcycle.backend.commerce.payment.application.PaymentReconciliationService;
 
 import com.pawcycle.backend.subscription.persistence.SubscriptionBillingPersistence;
@@ -139,15 +139,18 @@ public class SubscriptionBillingProcessor {
           var payment = persistence.lockProcessingPayment(paymentId);
           if (payment == null) return;
           long orderId = payment.orderId();
-          for (var item : persistence.findOrderedItems(orderId))
-            inventory.deduct(item.skuId(), item.quantity(), paymentId);
+          OrderPaymentSettlementService settlement =
+              new OrderPaymentSettlementService(inventory, deliveries, membershipReevaluation, notifications);
+          settlement.deductInventory(
+              persistence.findOrderedItems(orderId).stream()
+                  .map(item -> new OrderPaymentSettlementService.SettledItem(item.skuId(), item.quantity()))
+                  .toList(),
+              paymentId);
           Timestamp now = Timestamp.from(clock.instant());
           persistence.markSucceeded(providerStatus, now, paymentId);
           persistence.markOrderPaid(now, orderId);
           persistence.releaseMissingMethodHold(payment.scheduleId());
-          deliveries.createPreparing(orderId);
-          membershipReevaluation.request(payment.memberId());
-          notifications.create(payment.memberId(), "ORDER_PAID", "ORDER", orderId);
+          settlement.finalizeOrderPaidSideEffects(orderId, payment.memberId());
         });
   }
 

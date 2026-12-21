@@ -16,8 +16,8 @@ export function CommerceOverlay({ children, label, className, onClose, responsiv
     const modal = !responsive || media.matches;
     const previous = document.body.style.overflow;
     if (modal) { dialog.showModal(); document.body.style.overflow = "hidden"; } else dialog.show();
-    // Desktop filters follow their trigger rather than the catalog's origin.
-    if (!modal && trigger) {
+    const positionDesktop = () => {
+      if (modal || !trigger) return;
       const anchor = trigger.getBoundingClientRect();
       const panel = dialog.getBoundingClientRect();
       const position = desktopOverlayPosition(anchor, panel, { width: window.innerWidth, height: window.innerHeight });
@@ -25,10 +25,18 @@ export function CommerceOverlay({ children, label, className, onClose, responsiv
       dialog.style.left = `${position.left}px`;
       dialog.style.top = `${position.top}px`;
       dialog.style.maxHeight = `${position.maxHeight}px`;
-    }
+    };
+    // Desktop filters follow their trigger rather than the catalog's origin.
+    positionDesktop();
     const pointer = (event: PointerEvent) => {
       const target = event.target as Node;
-      if (target === dialog || (!modal && !dialog.contains(target) && target !== trigger)) closeRef.current();
+      if (modal && target === dialog) {
+        const rect = dialog.getBoundingClientRect();
+        const outside = event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
+        if (outside) closeRef.current();
+        return;
+      }
+      if (!modal && !dialog.contains(target) && target !== trigger) closeRef.current();
     };
     const key = (event: KeyboardEvent) => {
       if (event.key === "Escape") { event.preventDefault(); closeRef.current(); return; }
@@ -40,13 +48,19 @@ export function CommerceOverlay({ children, label, className, onClose, responsiv
     };
     const focus = (event: FocusEvent) => { if (!modal && !dialog.contains(event.target as Node)) closeRef.current(); };
     const resize = () => closeRef.current();
+    const reposition = () => {
+      if (!trigger) return;
+      const anchor = trigger.getBoundingClientRect();
+      if (anchor.bottom < 0 || anchor.top > window.innerHeight) { closeRef.current(); return; }
+      positionDesktop();
+    };
     document.addEventListener("pointerdown", pointer);
     document.addEventListener("keydown", key);
     document.addEventListener("focusin", focus);
     media.addEventListener("change", resize);
-    if (!modal) { window.addEventListener("resize", resize); window.addEventListener("scroll", resize); }
+    if (!modal) { window.addEventListener("resize", reposition); window.addEventListener("scroll", reposition, { passive: true }); }
     return () => {
-      window.removeEventListener("resize", resize); window.removeEventListener("scroll", resize);
+      window.removeEventListener("resize", reposition); window.removeEventListener("scroll", reposition);
       document.removeEventListener("pointerdown", pointer); document.removeEventListener("keydown", key); document.removeEventListener("focusin", focus); media.removeEventListener("change", resize);
       const focusWasInside = dialog.contains(document.activeElement);
       dialog.close(); document.body.style.overflow = previous;

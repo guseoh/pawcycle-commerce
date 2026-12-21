@@ -1,4 +1,4 @@
-package com.pawcycle.backend.subscription.application;
+package com.pawcycle.backend.common.time;
 
 import java.time.Clock;
 import java.time.ZoneId;
@@ -6,10 +6,10 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration(proxyBeanMethods = false)
-public class SubscriptionClockConfiguration {
+public class ApplicationClockConfiguration {
 
   @Bean
-  Clock subscriptionClock() {
+  Clock applicationClock() {
     return Clock.system(ZoneId.of("Asia/Seoul"));
   }
 }

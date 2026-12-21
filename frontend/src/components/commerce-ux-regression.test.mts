@@ -51,7 +51,7 @@ test("헤더·위시리스트·상품 카드 상태는 URL/viewport/member 경�
   assert.match(headerSource, /header-actions/);
   assert.doesNotMatch(shoppingStylesSource, /nth-last-child/);
   assert.match(wishlistSource, /undoTimerRef/);
-  assert.match(wishlistSource, /if \(removed\) \{ setRemoveBlockedMessage/);
+  assert.match(wishlistSource, /if \(undoTimerRef\.current !== null\)/);
   assert.match(productCardSource, /new Map<number, WishlistCacheEntry>/);
   assert.match(productCardSource, /pawcycle-commerce-changed/);
   assert.match(productCardSource, /auth\.markAnonymous\(\)/);
@@ -75,7 +75,7 @@ test("장바구니 수량 입력은 최종 draft만 적용한다", () => {
   assert.deepEqual(pastedDrafts.map(cartQuantityError), [null]);
   assert.deepEqual([cartQuantityForUpdate(typedDrafts.at(-1)!)], [12]);
   assert.deepEqual([cartQuantityForUpdate(pastedDrafts.at(-1)!)], [12]);
-  assert.match(cartSource, /onChange=\{\(event\) => updateDraft\(item\.skuId, event\.target\.value, item\.availableQuantity\)\}/);
+  assert.match(cartSource, /onChange=\{\(nextValue\) => updateDraft\(item\.skuId, nextValue, item\.availableQuantity\)\}/);
   assert.match(cartSource, /onClick=\{\(\) => void applyQuantity\(item\)\}/);
   assert.equal((cartSource.match(/cartApi\.update/g) ?? []).length, 1);
   assert.doesNotMatch(cartSource, /item\.skuCode/);

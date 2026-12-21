@@ -15,7 +15,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class NotificationPersistenceAdapter {
   private static final BasicTypeImpl<Timestamp> LEGACY_TIMESTAMP_TYPE =
-      new BasicTypeImpl<>(JdbcTimestampJavaType.INSTANCE, new NotificationTimestampJdbcType());
+      new BasicTypeImpl<>(JdbcTimestampJavaType.INSTANCE, com.pawcycle.backend.foundation.persistence.LegacyTimestampJdbcType.INSTANCE);
   private final EntityManager entities;
   private final Clock clock;
 
@@ -55,7 +55,7 @@ public class NotificationPersistenceAdapter {
     if (mutation("UPDATE notifications SET read_at=COALESCE(read_at,:read) WHERE id=:id AND member_id=:member")
         .setParameter("read", Timestamp.from(clock.instant()), timestampType())
         .setParameter("id", notificationId).setParameter("member", memberId).executeUpdate() != 1) {
-      throw new CommerceException(404, "NOTIFICATION_NOT_FOUND", "요청한 리소스를 찾을 수 없습니다.");
+      throw new CommerceException(404, "NOTIFICATION_NOT_FOUND", "?붿껌??由ъ냼?ㅻ? 李얠쓣 ???놁뒿?덈떎.");
     }
   }
 

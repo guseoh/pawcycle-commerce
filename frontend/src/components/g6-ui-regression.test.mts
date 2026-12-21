@@ -41,7 +41,7 @@ test("G6-06: cart and Checkout display server line amounts and keep explicit qua
     assert.match(page, /formatPrice\(item\.lineAmount\)/);
     assert.match(page, /formatPrice\(item\.unitPrice \?\? item\.price\)/);
   }
-  assert.match(cart, /onChange=\{\(event\) => updateDraft\(item\.skuId, event\.target\.value, item\.availableQuantity\)\}/);
+  assert.match(cart, /onChange=\{\(nextValue\) => updateDraft\(item\.skuId, nextValue, item\.availableQuantity\)\}/);
   assert.match(cart, /onClick=\{\(\) => void applyQuantity\(item\)\}/);
   assert.equal((cart.match(/cartApi\.update\(/g) ?? []).length, 1);
 });

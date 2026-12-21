@@ -17,6 +17,6 @@ public interface CartItemRepository extends JpaRepository<CartItemEntity, CartIt
   Optional<CartItemEntity> findByIdForUpdate(@Param("id") CartItemId id);
 
   @Lock(LockModeType.PESSIMISTIC_WRITE)
-  @Query("select item from CartItemEntity item where item.id.cartId = :cartId")
+  @Query("select item from CartItemEntity item where item.id.cartId = :cartId order by item.id.skuId asc")
   List<CartItemEntity> findAllByCartIdForUpdate(@Param("cartId") long cartId);
 }

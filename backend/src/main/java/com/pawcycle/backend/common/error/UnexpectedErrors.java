@@ -17,11 +17,16 @@ public final class UnexpectedErrors {
    */
   public static ResponseEntity<ApiErrorResponse> internalError(
       Logger log, String area, Exception exception) throws Exception {
+    return internalError(log, area, exception, "INTERNAL_ERROR", "요청을 처리할 수 없습니다.");
+  }
+
+  public static ResponseEntity<ApiErrorResponse> internalError(
+      Logger log, String area, Exception exception, String code, String message) throws Exception {
     if (exception instanceof ErrorResponse) throw exception;
     log.error(
         "Unexpected exception; area={}, cause={}",
         area, exception.getClass().getSimpleName(), RedactedFailure.of(exception));
     return ResponseEntity.internalServerError()
-        .body(ApiErrorResponse.withoutFieldErrors("INTERNAL_ERROR", "요청을 처리할 수 없습니다."));
+        .body(ApiErrorResponse.withoutFieldErrors(code, message));
   }
 }

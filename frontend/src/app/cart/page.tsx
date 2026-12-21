@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { CommerceOverlay } from "@/components/commerce-overlay";
+import { QuantityInput } from "@/components/quantity-input";
 import { useCallback, useEffect, useState } from "react";
 import { AuthRequiredState, ErrorState, LoadingState } from "@/components/async-state";
 import { ApiError } from "@/lib/api";
@@ -106,7 +107,7 @@ export default function CartPage() {
   if (loadError) return <ErrorState title="장바구니를 불러오지 못했습니다." message={loadError} onRetry={load} />;
 
   return <section>
-    <header className="page-heading"><p className="eyebrow">Cart</p><h1>장바구니</h1><p>상품 옵션, 수량, 현재 가격과 구매 가능 상태를 확인하세요.</p></header>
+    <header className="page-heading"><p className="eyebrow">장바구니</p><h1>장바구니</h1><p>상품 옵션, 수량, 현재 가격과 구매 가능 상태를 확인하세요.</p></header>
     {unavailableItems.length > 0 ? <p className="error-summary" role="alert">구매할 수 없는 상품이 있어요. 수량을 줄이거나 상품을 삭제한 뒤 주문을 진행해 주세요.</p> : null}
     {statusMessage ? <p className="notice-success" role="status">{statusMessage}</p> : null}
     {hasUnappliedQuantity ? <p className="provider-block" role="status">변경한 수량을 적용해 주세요. 표시 금액은 마지막으로 확인한 값입니다.</p> : null}
@@ -121,7 +122,7 @@ export default function CartPage() {
             : `재고 ${item.availableQuantity.toLocaleString()}개 · 구매 가능`;
           return <li className="cart-item" key={item.skuId}>
             <div className="cart-item-main"><Link href={`/products/${item.productId}`}><strong>{item.productName}</strong></Link><span className="cart-sku">{item.skuName}</span><span className="cart-unit-price">옵션 단가 {formatPrice(item.unitPrice ?? item.price)}</span><span className={`cart-availability${item.purchasable ? " is-available" : " is-unavailable"}`}>{stockMessage}</span><div className="cart-line-amount"><span>상품 금액</span><strong className="cart-price">{formatPrice(item.lineAmount)}</strong></div></div>
-            <div className="cart-item-controls">{draft[item.skuId] !== undefined && draft[item.skuId] !== String(item.quantity) ? <p className="field-help" role="status">수량 변경 후 적용해 주세요. 금액은 적용 전 기준입니다.</p> : null}<label htmlFor={`cart-quantity-${item.skuId}`}>수량<input id={`cart-quantity-${item.skuId}`} className="input" type="number" min="1" max={item.availableQuantity > 0 ? item.availableQuantity : undefined} inputMode="numeric" aria-describedby={quantityErrors[item.skuId] || itemErrors[item.skuId] ? `cart-quantity-error-${item.skuId}` : undefined} aria-invalid={quantityErrors[item.skuId] || itemErrors[item.skuId] ? "true" : undefined} value={draft[item.skuId] ?? String(item.quantity)} disabled={busy === item.skuId} onChange={(event) => updateDraft(item.skuId, event.target.value, item.availableQuantity)} /></label>{quantityErrors[item.skuId] || itemErrors[item.skuId] ? <p id={`cart-quantity-error-${item.skuId}`} className="field-error" role="alert">{quantityErrors[item.skuId] ?? itemErrors[item.skuId]?.message} {itemErrors[item.skuId] ? <button type="button" onClick={() => void (itemErrors[item.skuId].operation === "delete" ? remove(item) : applyQuantity(item))}>다시 시도</button> : null}</p> : null}<div className="button-row"><button className="button button-secondary" type="button" disabled={busy !== null || quantityErrors[item.skuId] !== undefined} onClick={() => void applyQuantity(item)}>{busy === item.skuId ? "계산 중" : "수량 적용"}</button><button className="button button-danger" type="button" disabled={busy !== null} aria-label={`${item.productName} 삭제`} onClick={() => setDeleteCandidate(item)}>삭제</button></div></div>
+            <div className="cart-item-controls">{draft[item.skuId] !== undefined && draft[item.skuId] !== String(item.quantity) ? <p className="field-help" role="status">수량 변경 후 적용해 주세요. 금액은 적용 전 기준입니다.</p> : null}<label htmlFor={`cart-quantity-${item.skuId}`}>수량<QuantityInput id={`cart-quantity-${item.skuId}`} value={draft[item.skuId] ?? String(item.quantity)} disabled={busy === item.skuId} max={item.availableQuantity > 0 ? item.availableQuantity : undefined} invalid={Boolean(quantityErrors[item.skuId] || itemErrors[item.skuId])} describedBy={quantityErrors[item.skuId] || itemErrors[item.skuId] ? `cart-quantity-error-${item.skuId}` : undefined} onChange={(nextValue) => updateDraft(item.skuId, nextValue, item.availableQuantity)} /></label>{quantityErrors[item.skuId] || itemErrors[item.skuId] ? <p id={`cart-quantity-error-${item.skuId}`} className="field-error" role="alert">{quantityErrors[item.skuId] ?? itemErrors[item.skuId]?.message} {itemErrors[item.skuId] ? <button type="button" onClick={() => void (itemErrors[item.skuId].operation === "delete" ? remove(item) : applyQuantity(item))}>다시 시도</button> : null}</p> : null}<div className="button-row"><button className="button button-secondary" type="button" disabled={busy !== null || quantityErrors[item.skuId] !== undefined} onClick={() => void applyQuantity(item)}>{busy === item.skuId ? "계산 중" : "수량 적용"}</button><button className="button button-danger" type="button" disabled={busy !== null} aria-label={`${item.productName} 삭제`} onClick={() => setDeleteCandidate(item)}>삭제</button></div></div>
           </li>;
         })}</ul> : <div className="empty-callout"><strong>장바구니가 비어 있어요.</strong><Link href="/products">상품 둘러보기</Link></div>}
       </section>
@@ -129,7 +130,7 @@ export default function CartPage() {
         <p className="eyebrow">주문 준비</p><h2 id="cart-summary-title">현재 주문 금액</h2>
         {pricing ? <dl className="price-summary"><div><dt>상품 금액</dt><dd>{formatPrice(pricing.originalAmount)}</dd></div><div><dt>할인</dt><dd>{pricing.discountAmount ? `-${formatPrice(pricing.discountAmount)}` : formatPrice(0)}</dd></div><div><dt>배송비</dt><dd>{pricing.shippingFee ? formatPrice(pricing.shippingFee) : "무료"}</dd></div><div className="price-summary-total"><dt>예상 결제 금액</dt><dd>{formatPrice(pricing.paymentAmount)}</dd></div></dl> : null}
         <p className="field-help">쿠폰·주소·재고와 최종 결제 금액은 주문 직전에 다시 확인합니다.</p>
-        {items?.length && unavailableItems.length === 0 && !hasUnappliedQuantity ? <Link className="button button-primary" href="/checkout">장바구니 전체 주문하기</Link> : <Link className="button button-secondary" href="/products">상품 둘러보기</Link>}
+        {unavailableItems.length === 0 && !hasUnappliedQuantity ? <Link className="button button-primary" href="/checkout">장바구니 전체 주문하기</Link> : <><button className="button button-primary" type="button" disabled aria-describedby="cart-checkout-blocked-reason">장바구니 전체 주문하기</button><p id="cart-checkout-blocked-reason" className="field-help">{hasUnappliedQuantity ? "변경한 수량을 먼저 적용해 주세요." : "구매할 수 없는 상품을 조정한 뒤 주문할 수 있습니다."}</p></>}
       </aside> : null}
     </div>
     {items?.length && unavailableItems.length === 0 && !hasUnappliedQuantity && pricing ? <div className="mobile-transaction-bar"><strong>총 {items.reduce((total, item) => total + item.quantity, 0)}개 · {formatPrice(pricing.paymentAmount)}</strong><Link className="button button-primary" href="/checkout">전체 주문하기</Link></div> : null}

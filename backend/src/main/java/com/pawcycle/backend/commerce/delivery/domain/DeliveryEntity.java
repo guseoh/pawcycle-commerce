@@ -56,6 +56,9 @@ public class DeliveryEntity {
   }
 
   public void ship(String carrier, String tracking, LocalDateTime now) {
+    if (!"PREPARING".equals(status) && !"FAILED".equals(status)) {
+      throw new IllegalStateException("Cannot ship delivery from status " + status);
+    }
     status = "SHIPPED";
     carrierCode = carrier;
     trackingNumber = tracking;
@@ -64,7 +67,11 @@ public class DeliveryEntity {
     shippedAt = now;
   }
 
-  public void transition(String to, String failureReason, LocalDateTime now) {
+  public void transition(String expectedFrom, String to, String failureReason, LocalDateTime now) {
+    if (expectedFrom != null && !expectedFrom.equals(status)) {
+      throw new IllegalStateException(
+          "Cannot transition delivery status from " + status + " (expected " + expectedFrom + ") to " + to);
+    }
     status = to;
     this.failureReason = failureReason;
     if ("DELIVERED".equals(to)) deliveredAt = now;
