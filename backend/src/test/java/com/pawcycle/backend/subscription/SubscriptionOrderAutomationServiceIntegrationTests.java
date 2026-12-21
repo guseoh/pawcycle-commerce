@@ -6,7 +6,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.any;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import com.pawcycle.backend.commerce.billing.infrastructure.toss.TossBillingAdapter;
+import com.pawcycle.backend.commerce.billing.application.TossBillingAdapter;
 import com.pawcycle.backend.commerce.billing.application.SubscriptionBillingProcessor;
 import com.pawcycle.backend.subscription.domain.SubscriptionFailure;
 import com.pawcycle.backend.subscription.application.SubscriptionResult;
@@ -1120,7 +1120,7 @@ class SubscriptionOrderAutomationServiceIntegrationTests {
 
   private long createSubscription(String key, long planVersionId, int cycle) {
     long petId =
-        subscriptions.createPet(member.getId(), new PetCreateCommand("반려동물-" + key, "DOG")).petId();
+        subscriptions.createPet(member.getId(), new PetCreateCommand("諛섎젮?숇Ъ-" + key, "DOG")).petId();
     SubscriptionResult result =
         subscriptions.createSubscription(
             member.getId(),

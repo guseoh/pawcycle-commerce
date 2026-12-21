@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { AuthRequiredState, ErrorState, LoadingState } from "@/components/async-state";
+import { CommerceOverlay } from "@/components/commerce-overlay";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { addressApi, type Address, type AddressRequest } from "@/lib/address-api";
@@ -33,6 +34,8 @@ function AddressesForMember({ returnTo }: { returnTo: string | null }) {
   const { markAnonymous } = auth;
   const [addresses, setAddresses] = useState<Address[] | null>(null);
   const [form, setForm] = useState<AddressRequest>(EMPTY_ADDRESS);
+  const [rowBusyId, setRowBusyId] = useState<number | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Address | null>(null);
   const [editId, setEditId] = useState<number | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -109,9 +112,42 @@ function AddressesForMember({ returnTo }: { returnTo: string | null }) {
     }
   }
 
+  async function setDefaultAddress(addressId: number) {
+    if (rowBusyId !== null) return;
+    setRowBusyId(addressId);
+    setError(null);
+    try {
+      await auth.executeWithCsrf((csrf) => addressApi.setDefault(addressId, csrf));
+      if (activeRef.current) load();
+    } catch (reason) {
+      if (activeRef.current) setError(reason instanceof ApiError ? reason.message : "기본 배송지를 변경하지 못했습니다.");
+    } finally {
+      if (activeRef.current) setRowBusyId(null);
+    }
+  }
+
+  async function deleteAddress(address: Address) {
+    if (rowBusyId !== null) return;
+    setRowBusyId(address.addressId);
+    setDeleteTarget(null);
+    setError(null);
+    try {
+      await auth.executeWithCsrf((csrf) => addressApi.remove(address.addressId, csrf));
+      if (activeRef.current) load();
+    } catch (reason) {
+      if (activeRef.current) setError(reason instanceof ApiError ? reason.message : "배송지를 삭제하지 못했습니다.");
+    } finally {
+      if (activeRef.current) setRowBusyId(null);
+    }
+  }
+
   if (addresses === null && !error) return <LoadingState>배송지를 불러오고 있습니다.</LoadingState>;
   if (error && addresses === null) return <ErrorState title="배송지를 불러오지 못했습니다." message={error} onRetry={load} />;
-  return <section><header className="page-heading"><p className="eyebrow">배송지</p><h1>배송지 관리</h1><p>자주 사용하는 배송지를 저장하고 기본 주소를 선택할 수 있어요. 거래 화면으로 돌아가면 다시 선택하고 확인합니다.</p><div className="button-row"><button className="button button-primary" type="button" onClick={(event) => openForm(undefined, event.currentTarget)}>배송지 추가</button>{returnTo ? <Link className="button button-secondary" href={returnTo}>주문으로 돌아가기</Link> : null}</div></header><section className="saved-addresses"><h2>저장된 배송지</h2>{error ? <p className="field-error" role="alert">{error}</p> : null}{addresses?.length ? <ul className="address-list">{addresses.map((address) => <li className={`address-row${address.isDefault ? " default-address" : ""}`} key={address.addressId}><address><strong>{address.name || address.recipientName}{address.isDefault ? <span className="status-badge">기본 배송지</span> : null}</strong><span>{address.recipientName} · {address.recipientPhone}</span><span>({address.postalCode}) {address.addressLine1} {address.addressLine2}</span></address><div className="button-row"><button className="button button-secondary" type="button" onClick={(event) => openForm(address, event.currentTarget)}>수정</button>{!address.isDefault ? <button className="button button-secondary" type="button" onClick={() => void auth.executeWithCsrf((csrf) => addressApi.setDefault(address.addressId, csrf)).then(load).catch((reason: unknown) => setError(reason instanceof ApiError ? reason.message : "기본 배송지를 변경하지 못했습니다."))}>기본 설정</button> : null}<button className="button button-danger" type="button" onClick={() => { if (!window.confirm(`${address.name || address.recipientName} 배송지를 삭제할까요? 삭제 후 되돌릴 수 없습니다.`)) return; void auth.executeWithCsrf((csrf) => addressApi.remove(address.addressId, csrf)).then(load).catch((reason: unknown) => setError(reason instanceof ApiError ? reason.message : "배송지를 삭제하지 못했습니다.")); }}>삭제</button></div></li>)}</ul> : <div className="empty-callout"><strong>저장된 배송지가 없어요.</strong><button type="button" className="button button-primary" onClick={(event) => openForm(undefined, event.currentTarget)}>첫 배송지 추가</button></div>}</section>{formOpen ? <dialog ref={dialogRef} className="address-dialog" aria-labelledby="address-dialog-title" onKeyDown={(event) => {
+  return <section><header className="page-heading"><p className="eyebrow">배송지</p><h1>배송지 관리</h1><p>자주 사용하는 배송지를 저장하고 기본 주소를 선택할 수 있어요. 거래 화면으로 돌아가면 다시 선택하고 확인합니다.</p><div className="button-row"><button className="button button-primary" type="button" onClick={(event) => openForm(undefined, event.currentTarget)}>배송지 추가</button>{returnTo ? <Link className="button button-secondary" href={returnTo}>주문으로 돌아가기</Link> : null}</div></header><section className="saved-addresses"><h2>저장된 배송지</h2>{error ? <p className="field-error" role="alert">{error}</p> : null}{addresses?.length ? <ul className="address-list">{addresses.map((address) => <li className={`address-row${address.isDefault ? " default-address" : ""}`} key={address.addressId}><address><strong>{address.name || address.recipientName}{address.isDefault ? <span className="status-badge">기본 배송지</span> : null}</strong><span>{address.recipientName} · {address.recipientPhone}</span><span>({address.postalCode}) {address.addressLine1} {address.addressLine2}</span></address><div className="button-row"><button className="button button-secondary" type="button" disabled={rowBusyId !== null} onClick={(event) => openForm(address, event.currentTarget)}>수정</button>{!address.isDefault ? <button className="button button-secondary" type="button" disabled={rowBusyId !== null} aria-busy={rowBusyId === address.addressId} onClick={() => void setDefaultAddress(address.addressId)}>{rowBusyId === address.addressId ? "변경 중" : "기본 설정"}</button> : null}<button className="button button-danger" type="button" disabled={rowBusyId !== null} onClick={() => setDeleteTarget(address)}>삭제</button></div></li>)}</ul> : <div className="empty-callout"><strong>저장된 배송지가 없어요.</strong><button type="button" className="button button-primary" onClick={(event) => openForm(undefined, event.currentTarget)}>첫 배송지 추가</button></div>}</section>{deleteTarget ? <CommerceOverlay label="배송지 삭제 확인" className="confirmation-dialog" onClose={() => setDeleteTarget(null)}><h2>배송지를 삭제할까요?</h2><p>{deleteTarget.name || deleteTarget.recipientName} 배송지를 삭제하면 되돌릴 수 없습니다.</p><div className="button-row"><button className="button button-secondary" type="button" autoFocus onClick={() => setDeleteTarget(null)}>취소</button><button className="button button-danger" type="button" onClick={() => void deleteAddress(deleteTarget)}>삭제</button></div></CommerceOverlay> : null}{formOpen ? <dialog ref={dialogRef} className="address-dialog" aria-labelledby="address-dialog-title" onPointerDown={(event) => {
+      if (event.target !== event.currentTarget || busy) return;
+      const rect = event.currentTarget.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) closeForm();
+    }} onKeyDown={(event) => {
       if (event.key !== "Tab") return;
       const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("button:not([disabled]), input:not([disabled])"));
       const first = controls[0], last = controls.at(-1);

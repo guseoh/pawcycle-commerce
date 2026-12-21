@@ -5,6 +5,7 @@ import com.pawcycle.backend.catalog.admin.application.AdminCatalogNotFoundExcept
 import com.pawcycle.backend.catalog.admin.application.AdminCatalogValidationException;
 import com.pawcycle.backend.common.error.ApiErrorResponse;
 import com.pawcycle.backend.common.error.FieldErrorResponse;
+import com.pawcycle.backend.common.error.UnexpectedErrors;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,12 +37,13 @@ public class AdminCatalogExceptionHandler {
   }
 
   @ExceptionHandler(Exception.class)
-  ResponseEntity<ApiErrorResponse> handleUnexpected(Exception exception) {
-    log.error("Unexpected exception while processing admin catalog request", exception);
-    return ResponseEntity.internalServerError()
-        .body(
-            ApiErrorResponse.withoutFieldErrors(
-                "ADMIN_CATALOG_UNAVAILABLE", "관리자 Catalog 요청을 처리하지 못했습니다."));
+  ResponseEntity<ApiErrorResponse> handleUnexpected(Exception exception) throws Exception {
+    return UnexpectedErrors.internalError(
+        log,
+        "admin-catalog",
+        exception,
+        "ADMIN_CATALOG_UNAVAILABLE",
+        "관리자 Catalog 요청을 처리하지 못했습니다.");
   }
 
   private ResponseEntity<ApiErrorResponse> validation(List<FieldErrorResponse> fieldErrors) {

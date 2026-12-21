@@ -17,7 +17,7 @@ import com.pawcycle.backend.commerce.audit.application.AdminAuditService;
 import com.pawcycle.backend.commerce.cancellation.application.CancellationService;
 import com.pawcycle.backend.commerce.common.error.CommerceException;
 import com.pawcycle.backend.commerce.refund.application.RefundService;
-import com.pawcycle.backend.commerce.refund.infrastructure.toss.TossRefundAdapter;
+import com.pawcycle.backend.commerce.refund.application.TossRefundAdapter;
 import com.pawcycle.backend.commerce.refund.persistence.RefundPersistenceAdapter;
 import com.pawcycle.backend.commerce.returning.application.ReturnService;
 import com.pawcycle.backend.support.AfterSalesFixtures;
@@ -180,28 +180,28 @@ class RefundRecoveryIntegrationTests {
   }
 
   @Test
-  void unconfiguredProviderLeavesCommittedProcessingAndRecoveryUsesReconcile() {
+  void unconfiguredProviderKeepsReadyAndSubsequentProcessCompletes() {
     OrderFixture o = cancelled(BigDecimal.ONE);
     long id = refund(o);
     when(provider.isConfigured()).thenReturn(false);
     assertError(() -> refunds.process(id), 503, "REFUND_PROVIDER_UNAVAILABLE");
-    assertThat(f.text("SELECT status FROM refunds WHERE id=?", id)).isEqualTo("PROCESSING");
-    assertThat(jdbc.queryForObject("SELECT processed_at FROM refunds WHERE id=?", Timestamp.class, id)).isNotNull();
+    assertThat(f.text("SELECT status FROM refunds WHERE id=?", id)).isEqualTo("READY");
+    assertThat(jdbc.queryForObject("SELECT processed_at FROM refunds WHERE id=?", Timestamp.class, id)).isNull();
     when(provider.isConfigured()).thenReturn(true);
-    when(provider.reconcile(anyString())).thenReturn(new TossRefundAdapter.RefundResult("SUCCEEDED", "RECOVERED"));
-    assertThat(refunds.reconcile(id).status()).isEqualTo("SUCCEEDED");
+    when(provider.refund(anyString(), any())).thenReturn(new TossRefundAdapter.RefundResult("SUCCEEDED", "RECOVERED"));
+    assertThat(refunds.process(id).status()).isEqualTo("SUCCEEDED");
     assertCompleted(o, id, "CANCELLATION");
   }
 
   @Test
-  void timeoutPreservesProcessingAndUnknownRecoveryAtCapDeduplicatesActionNotification() {
+  void timeoutTransitionsToUnknownAndRecoveryAtCapDeduplicatesActionNotification() {
     OrderFixture o = cancelled(BigDecimal.ONE);
     long id = refund(o);
     when(provider.isConfigured()).thenReturn(true);
     when(provider.refund(anyString(), any())).thenThrow(new IllegalStateException("fixture timeout"));
-    assertThat(refunds.process(id).status()).isEqualTo("PROCESSING");
+    assertThat(refunds.process(id).status()).isEqualTo("UNKNOWN");
     assertThat(f.text("SELECT provider_status FROM refunds WHERE id=?", id)).isEqualTo("NO_RESPONSE");
-    jdbc.update("UPDATE refunds SET status='UNKNOWN',reconciliation_attempts=8 WHERE id=?", id);
+    jdbc.update("UPDATE refunds SET reconciliation_attempts=8 WHERE id=?", id);
     when(provider.reconcile(anyString())).thenReturn(new TossRefundAdapter.RefundResult("UNKNOWN", "NO_RESPONSE"));
     assertThat(refunds.reconcile(id).status()).isEqualTo("UNKNOWN");
     assertThat(refunds.reconcile(id).reconciliationAttempts()).isEqualTo(10);

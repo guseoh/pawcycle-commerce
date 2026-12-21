@@ -10,9 +10,11 @@ import com.pawcycle.backend.commerce.membership.application.MembershipReevaluati
 import com.pawcycle.backend.commerce.metrics.application.CommerceMetrics;
 import com.pawcycle.backend.commerce.notification.application.NotificationService;
 import com.pawcycle.backend.commerce.refund.application.RefundService;
-import com.pawcycle.backend.commerce.refund.infrastructure.toss.TossRefundAdapter;
+import com.pawcycle.backend.commerce.refund.application.TossRefundAdapter;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import com.pawcycle.backend.commerce.common.error.CommerceException;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doNothing;
@@ -141,5 +143,77 @@ class RefundServiceTests {
     assertThat(registry.get("pawcycle.external.call.failures")
             .tags("operation", "refund.query", "failure_class", "internal").counter().count())
         .isEqualTo(1.0);
+  }
+
+  @Test
+  void unconfiguredProviderRejectsNonZeroRefundBeforeMarkingProcessing() {
+    RefundPersistenceAdapter adapter = mock(RefundPersistenceAdapter.class);
+    PlatformTransactionManager manager = mock(PlatformTransactionManager.class);
+    TransactionStatus transactionStatus = mock(TransactionStatus.class);
+    TossRefundAdapter provider = mock(TossRefundAdapter.class);
+    when(manager.getTransaction(any(TransactionDefinition.class))).thenReturn(transactionStatus);
+    when(provider.isConfigured()).thenReturn(false);
+    when(adapter.findReadyForUpdate(12L))
+        .thenReturn(new RefundPersistenceAdapter.RefundWork(12L, "READY", "refund-key", BigDecimal.valueOf(10000)));
+
+    RefundService service =
+        new RefundService(
+            adapter,
+            manager,
+            provider,
+            mock(NotificationService.class),
+            mock(MembershipReevaluationService.class),
+            mock(AdminAuditService.class),
+            mock(CommerceMetrics.class),
+            new ExternalCallFailures(new SimpleMeterRegistry()));
+
+    assertThatThrownBy(() -> service.process(12L))
+        .isInstanceOf(CommerceException.class)
+        .satisfies(error -> {
+          CommerceException commerce = (CommerceException) error;
+          assertThat(commerce.status()).isEqualTo(503);
+          assertThat(commerce.code()).isEqualTo("REFUND_PROVIDER_UNAVAILABLE");
+        });
+    verify(adapter, never()).markProcessing(12L);
+    verify(provider, never()).refund(anyString(), any());
+  }
+
+  @Test
+  void providerFailureDuringProcessTransitionsToUnknownAndNotifiesMember() {
+    RefundPersistenceAdapter adapter = mock(RefundPersistenceAdapter.class);
+    PlatformTransactionManager manager = mock(PlatformTransactionManager.class);
+    TransactionStatus transactionStatus = mock(TransactionStatus.class);
+    TossRefundAdapter provider = mock(TossRefundAdapter.class);
+    NotificationService notifications = mock(NotificationService.class);
+    CommerceMetrics metrics = mock(CommerceMetrics.class);
+    when(manager.getTransaction(any(TransactionDefinition.class))).thenReturn(transactionStatus);
+    doNothing().when(manager).commit(transactionStatus);
+    when(provider.isConfigured()).thenReturn(true);
+    when(provider.refund("refund-key", BigDecimal.valueOf(10000)))
+        .thenThrow(new RuntimeException("gateway timeout"));
+    when(metrics.timer()).thenReturn(mock(Timer.Sample.class));
+    when(adapter.findReadyForUpdate(15L))
+        .thenReturn(new RefundPersistenceAdapter.RefundWork(15L, "READY", "refund-key", BigDecimal.valueOf(10000)));
+    when(adapter.findForCompletion(15L))
+        .thenReturn(new RefundPersistenceAdapter.CompletionTarget(15L, 21L, "CANCELLATION", 3L, null, "PROCESSING", 4L));
+    when(adapter.find(15L))
+        .thenReturn(new RefundPersistenceAdapter.RefundView(15L, 21L, "CANCELLATION", "UNKNOWN", BigDecimal.valueOf(10000), 1, 0, "NO_RESPONSE", null, null, null, null));
+
+    RefundResult result =
+        new RefundService(
+                adapter,
+                manager,
+                provider,
+                notifications,
+                mock(MembershipReevaluationService.class),
+                mock(AdminAuditService.class),
+                metrics,
+                new ExternalCallFailures(new SimpleMeterRegistry()))
+            .process(15L);
+
+    assertThat(result.status()).isEqualTo("UNKNOWN");
+    verify(adapter).markProcessing(15L);
+    verify(adapter).complete(15L, "UNKNOWN", "NO_RESPONSE", null);
+    verify(notifications).create(4L, "REFUND_ACTION_REQUIRED", "REFUND", 15L);
   }
 }

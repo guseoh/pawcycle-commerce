@@ -2,6 +2,7 @@ package com.pawcycle.backend.catalog.engagement.api;
 
 import com.pawcycle.backend.catalog.engagement.application.ProductEngagementException;
 import com.pawcycle.backend.common.error.ApiErrorResponse;
+import com.pawcycle.backend.common.error.UnexpectedErrors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
@@ -25,9 +26,7 @@ public class ProductEngagementExceptionHandler {
   }
 
   @ExceptionHandler(Exception.class)
-  ResponseEntity<ApiErrorResponse> unexpected(Exception exception) {
-    log.error("Unexpected exception while processing product engagement request", exception);
-    return ResponseEntity.internalServerError()
-        .body(ApiErrorResponse.withoutFieldErrors("INTERNAL_ERROR", "요청을 처리할 수 없습니다."));
+  ResponseEntity<ApiErrorResponse> unexpected(Exception exception) throws Exception {
+    return UnexpectedErrors.internalError(log, "product-engagement", exception);
   }
 }

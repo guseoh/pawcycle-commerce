@@ -66,6 +66,7 @@ public class Product {
       String displayStatus) {
     this(
         null,
+        1L,
         generatedCatalogKey(),
         name,
         shortDescription,
@@ -85,6 +86,7 @@ public class Product {
       String displayStatus) {
     this(
         category,
+        1L,
         generatedCatalogKey(),
         name,
         shortDescription,
@@ -103,6 +105,27 @@ public class Product {
       String thumbnailUrl) {
     this(
         category,
+        1L,
+        generatedCatalogKey(),
+        name,
+        shortDescription,
+        description,
+        petType,
+        thumbnailUrl,
+        ProductStatus.DRAFT);
+  }
+
+  public Product(
+      Category category,
+      long brandId,
+      String name,
+      String shortDescription,
+      String description,
+      String petType,
+      String thumbnailUrl) {
+    this(
+        category,
+        brandId,
         generatedCatalogKey(),
         name,
         shortDescription,
@@ -123,6 +146,7 @@ public class Product {
       String displayStatus) {
     this(
         category,
+        1L,
         catalogKey,
         name,
         shortDescription,
@@ -134,6 +158,7 @@ public class Product {
 
   private Product(
       Category category,
+      long brandId,
       String catalogKey,
       String name,
       String shortDescription,
@@ -142,7 +167,7 @@ public class Product {
       String thumbnailUrl,
       ProductStatus status) {
     this.category = category;
-    this.brandId = 1L;
+    this.brandId = brandId;
     this.catalogKey = catalogKey;
     this.name = name;
     this.shortDescription = shortDescription;

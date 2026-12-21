@@ -97,6 +97,12 @@ function CatalogWishlistButton({ productId, productName }: { productId: number; 
     return () => { active = false; };
   }, [auth, auth.memberId, auth.status, productId, refreshKey]);
 
+  useEffect(() => {
+    if (!message) return;
+    const timer = window.setTimeout(() => setMessage(null), 3500);
+    return () => window.clearTimeout(timer);
+  }, [message]);
+
   if (auth.status === "anonymous") return <Link href={buildLoginHref(`/products/${productId}`)} aria-label={`${productName} 찜, 로그인 필요`}><HeartIcon saved={false} /></Link>;
   return <>
     <button type="button" aria-pressed={loadedFor === auth.memberId ? saved : undefined} aria-label={`${productName} ${saved ? "위시리스트에서 제거" : "위시리스트에 저장"}`} disabled={loadedFor !== auth.memberId || busy || auth.status !== "authenticated"} onClick={() => {
@@ -128,7 +134,7 @@ function CatalogQuickPurchase({ product, productName, href }: { product: Product
 
   if (!product.purchasable) return null;
   if (!singleSku) return <Link className="button button-secondary" href={href}>옵션 선택</Link>;
-  if (auth.status !== "authenticated") return null;
+  if (auth.status !== "authenticated") return <Link className="button button-secondary" href={href}>상품 보기</Link>;
 
   return <>
     <button className="button button-secondary" type="button" disabled={busy} onClick={() => {

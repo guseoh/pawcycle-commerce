@@ -15,7 +15,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class NotificationPersistenceAdapter {
   private static final BasicTypeImpl<Timestamp> LEGACY_TIMESTAMP_TYPE =
-      new BasicTypeImpl<>(JdbcTimestampJavaType.INSTANCE, new NotificationTimestampJdbcType());
+      new BasicTypeImpl<>(JdbcTimestampJavaType.INSTANCE, com.pawcycle.backend.foundation.persistence.LegacyTimestampJdbcType.INSTANCE);
   private final EntityManager entities;
   private final Clock clock;
 

@@ -1,5 +1,7 @@
 package com.pawcycle.backend.commerce.refund.infrastructure.toss;
 
+import com.pawcycle.backend.commerce.refund.application.TossRefundAdapter;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;

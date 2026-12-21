@@ -1,6 +1,7 @@
 package com.pawcycle.backend.subscription.api;
 
 import com.pawcycle.backend.common.error.ApiErrorResponse;
+import com.pawcycle.backend.common.error.UnexpectedErrors;
 import com.pawcycle.backend.subscription.domain.SubscriptionFailure;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,9 +34,7 @@ public class SubscriptionExceptionHandler {
   }
 
   @ExceptionHandler(Exception.class)
-  ResponseEntity<ApiErrorResponse> unexpected(Exception exception) {
-    log.error("Unexpected exception while processing subscription request", exception);
-    return ResponseEntity.internalServerError()
-        .body(ApiErrorResponse.withoutFieldErrors("INTERNAL_ERROR", "요청을 처리할 수 없습니다."));
+  ResponseEntity<ApiErrorResponse> unexpected(Exception exception) throws Exception {
+    return UnexpectedErrors.internalError(log, "subscription", exception);
   }
 }

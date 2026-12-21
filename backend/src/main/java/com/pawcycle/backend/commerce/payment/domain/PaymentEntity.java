@@ -163,35 +163,51 @@ public class PaymentEntity {
   }
 
   public void markProcessing(String paymentKey) {
-    status = "PROCESSING";
+    if (!PaymentStatus.READY.name().equals(status)) {
+      throw new IllegalStateException("Cannot mark payment PROCESSING from " + status);
+    }
+    status = PaymentStatus.PROCESSING.name();
     this.paymentKey = paymentKey;
     providerStatus = "REQUESTED";
   }
 
   public void markSucceeded(String paymentKey, LocalDateTime now) {
-    status = "SUCCEEDED";
+    requireInFlight("SUCCEEDED");
+    status = PaymentStatus.SUCCEEDED.name();
     providerStatus = "DONE";
     this.paymentKey = paymentKey;
     approvedAt = now;
   }
 
   public void markFailed(LocalDateTime now) {
-    status = "FAILED";
+    requireInFlight("FAILED");
+    status = PaymentStatus.FAILED.name();
     providerStatus = "ABORTED";
     failureCode = "TOSS_REJECTED";
     failedAt = now;
   }
 
   public void markUnknown() {
-    status = "UNKNOWN";
+    requireInFlight("UNKNOWN");
+    status = PaymentStatus.UNKNOWN.name();
     providerStatus = "UNKNOWN";
     failureCode = "PROVIDER_RESULT_UNKNOWN";
   }
 
   public void markExpired(LocalDateTime now) {
-    status = "FAILED";
+    if (!PaymentStatus.READY.name().equals(status)) {
+      throw new IllegalStateException("Cannot expire payment from " + status);
+    }
+    status = PaymentStatus.FAILED.name();
     providerStatus = "EXPIRED";
     failureCode = "CHECKOUT_EXPIRED";
     failedAt = now;
+  }
+
+  private void requireInFlight(String target) {
+    if (!PaymentStatus.PROCESSING.name().equals(status)
+        && !PaymentStatus.UNKNOWN.name().equals(status)) {
+      throw new IllegalStateException("Cannot transition payment from " + status + " to " + target);
+    }
   }
 }

@@ -1,5 +1,7 @@
 package com.pawcycle.backend.commerce.billing.infrastructure.toss;
 
+import com.pawcycle.backend.commerce.billing.application.TossBillingAdapter;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;

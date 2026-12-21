@@ -227,7 +227,7 @@ export function AppHeader() {
       <div className="header-search-shell" ref={searchShell}>
         <form className="header-search" role="search" onSubmit={(event) => { event.preventDefault(); submitSearch(); }}>
           <label className="sr-only" htmlFor="header-search">상품 검색</label>
-          <input id="header-search" name="q" type="search" value={searchDraft} onFocus={() => { setMenuOpen(false); setCategoryOpen(false); setSearchOpen(true); }} onClick={() => { setMenuOpen(false); setCategoryOpen(false); setSearchOpen(true); }} onChange={(event) => { setSearchDraft(event.target.value); setSearchOpen(true); }} placeholder="상품명·브랜드 검색" aria-expanded={searchOpen} aria-controls="header-search-discovery" />
+          <input id="header-search" name="q" type="search" role="combobox" aria-autocomplete="list" value={searchDraft} onFocus={() => { setMenuOpen(false); setCategoryOpen(false); setSearchOpen(true); }} onClick={() => { setMenuOpen(false); setCategoryOpen(false); setSearchOpen(true); }} onChange={(event) => { setSearchDraft(event.target.value); setSearchOpen(true); }} placeholder="상품명·브랜드 검색" aria-expanded={searchOpen} aria-controls="header-search-discovery" />
           {searchDraft ? <button className="search-clear" type="button" aria-label="검색어 지우기" onClick={() => { setSearchDraft(""); setSearchOpen(true); document.getElementById("header-search")?.focus(); }}>×</button> : null}
           <button type="submit">검색</button>
         </form>
@@ -240,7 +240,7 @@ export function AppHeader() {
       </div>
       <nav className="header-actions" aria-label="계정과 장바구니">
         {status === "authenticated" ? <Link aria-current={pathname === "/my" ? "page" : undefined} href="/my">내 정보</Link> : status === "loading" ? <span role="status">계정 확인 중</span> : <Link href={buildLoginHref(currentHref)}>로그인</Link>}
-        <Link className="header-wishlist" href={status === "authenticated" ? "/wishlist" : buildLoginHref("/wishlist")} aria-label={status === "authenticated" ? `찜한 상품 ${wishlistCount}개` : "찜한 상품, 로그인 필요"}>찜한 상품</Link>
+        <Link className="header-wishlist" href={status === "authenticated" ? "/wishlist" : buildLoginHref("/wishlist")} aria-label={status === "authenticated" ? `찜한 상품 ${wishlistCount}개` : "찜한 상품, 로그인 필요"}>찜한 상품 {status === "authenticated" && wishlistCount > 0 ? <span className="nav-badge" aria-hidden="true">{wishlistCount > 99 ? "99+" : wishlistCount}</span> : null}</Link>
         <Link aria-current={pathname === "/cart" ? "page" : undefined} href={status === "authenticated" ? "/cart" : buildLoginHref("/cart")} aria-label={status !== "authenticated" ? "장바구니, 로그인 필요" : cartCount === null ? badgeFailed ? "장바구니, 개수 확인 실패" : "장바구니, 개수 확인 중" : `장바구니 ${cartCount}개`}>장바구니 {status === "authenticated" && !badgeFailed ? <span className="nav-badge" aria-hidden="true">{cartCount === null ? "–" : cartCount > 99 ? "99+" : cartCount}</span> : null}</Link>
       </nav>
     </div>

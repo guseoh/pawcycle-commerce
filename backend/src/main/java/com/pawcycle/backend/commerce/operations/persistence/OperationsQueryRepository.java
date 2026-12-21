@@ -53,7 +53,7 @@ public class OperationsQueryRepository {
         .addScalar("type", String.class)
         .addScalar("referenceId", Long.class)
         .addScalar("createdAt", new BasicTypeImpl<>(JdbcTimestampJavaType.INSTANCE,
-            new OperationsTimestampJdbcType()))
+            com.pawcycle.backend.foundation.persistence.LegacyTimestampJdbcType.INSTANCE))
         .addScalar("attemptNo", Integer.class)
         .getResultList();
   }

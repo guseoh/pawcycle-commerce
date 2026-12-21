@@ -1,7 +1,8 @@
 package com.pawcycle.backend.interaction.api;
 
+import com.pawcycle.backend.common.error.ApiErrorResponse;
+import com.pawcycle.backend.common.error.UnexpectedErrors;
 import com.pawcycle.backend.interaction.application.InteractionException;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
@@ -19,9 +20,11 @@ class InteractionExceptionHandler {
   }
 
   @ExceptionHandler(Exception.class)
-  ResponseEntity<InteractionErrorResponse> unexpected(Exception exception) {
-    log.error("Unexpected exception while recording interaction", exception);
-    return ResponseEntity.internalServerError()
-        .body(new InteractionErrorResponse("INTERNAL_ERROR", "요청을 처리할 수 없습니다."));
+  ResponseEntity<InteractionErrorResponse> unexpected(Exception exception) throws Exception {
+    ResponseEntity<ApiErrorResponse> response =
+        UnexpectedErrors.internalError(log, "interaction", exception);
+    ApiErrorResponse body = response.getBody();
+    return ResponseEntity.status(response.getStatusCode())
+        .body(new InteractionErrorResponse(body.code(), body.message()));
   }
 }

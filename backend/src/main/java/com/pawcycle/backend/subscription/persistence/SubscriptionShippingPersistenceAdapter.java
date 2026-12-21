@@ -88,7 +88,7 @@ public class SubscriptionShippingPersistenceAdapter {
 
   // Shared descriptors are stateless and preserve the existing JDBC Timestamp binder.
   private static final BasicTypeImpl<Timestamp> LEGACY_TIMESTAMP_TYPE =
-      new BasicTypeImpl<>(JdbcTimestampJavaType.INSTANCE, new SubscriptionShippingTimestampJdbcType());
+      new BasicTypeImpl<>(JdbcTimestampJavaType.INSTANCE, com.pawcycle.backend.foundation.persistence.LegacyTimestampJdbcType.INSTANCE);
 
   private static BasicTypeImpl<Timestamp> timestampType() {
     return LEGACY_TIMESTAMP_TYPE;

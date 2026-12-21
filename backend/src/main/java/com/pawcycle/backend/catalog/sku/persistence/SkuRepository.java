@@ -31,6 +31,6 @@ public interface SkuRepository extends JpaRepository<Sku, Long> {
   boolean existsBySkuCode(String skuCode);
 
   @Lock(LockModeType.PESSIMISTIC_WRITE)
-  @Query("select sku from Sku sku join fetch sku.product where sku.id in :skuIds")
+  @Query("select sku from Sku sku join fetch sku.product where sku.id in :skuIds order by sku.id asc")
   List<Sku> findAllByIdInForUpdate(@Param("skuIds") Collection<Long> skuIds);
 }

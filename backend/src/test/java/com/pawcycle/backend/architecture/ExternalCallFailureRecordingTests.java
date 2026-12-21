@@ -21,8 +21,8 @@ class ExternalCallFailureRecordingTests {
   private static final String RECORDER = ROOT + "common.external.ExternalCallFailures";
   private static final Set<String> PROVIDER_PORTS = Set.of(
       ROOT + "commerce.payment.application.TossPaymentAdapter",
-      ROOT + "commerce.refund.infrastructure.toss.TossRefundAdapter",
-      ROOT + "commerce.billing.infrastructure.toss.TossBillingAdapter",
+      ROOT + "commerce.refund.application.TossRefundAdapter",
+      ROOT + "commerce.billing.application.TossBillingAdapter",
       ROOT + "recommendation.application.RecommendationAiClient",
       ROOT + "catalog.engagement.application.ReviewSummaryAiClient",
       ROOT + "catalog.product.application.ProductComparisonAiClient");

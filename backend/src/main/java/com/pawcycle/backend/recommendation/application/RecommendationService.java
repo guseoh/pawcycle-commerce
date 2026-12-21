@@ -7,7 +7,6 @@ import com.pawcycle.backend.recommendation.domain.RecommendationCategory;
 import com.pawcycle.backend.recommendation.model.RecommendationView;
 import com.pawcycle.backend.recommendation.domain.RecommendationCandidate;
 import com.pawcycle.backend.recommendation.domain.RecommendationMemberSignals;
-import com.pawcycle.backend.recommendation.infrastructure.metrics.RecommendationMetrics;
 import com.pawcycle.backend.recommendation.persistence.RecommendationQueryAdapter;
 
 import java.util.ArrayList;
@@ -44,14 +43,14 @@ public class RecommendationService {
           "prescription");
   private final RecommendationQueryAdapter repository;
   private final RecommendationAiClient aiClient;
-  private final RecommendationMetrics metrics;
+  private final RecommendationMetricsRecorder metrics;
   private final Clock clock;
   private final ExternalCallFailures failures;
 
   RecommendationService(
       RecommendationQueryAdapter repository,
       RecommendationAiClient aiClient,
-      RecommendationMetrics metrics,
+      RecommendationMetricsRecorder metrics,
       Clock clock,
       ExternalCallFailures failures) {
     this.repository = repository;

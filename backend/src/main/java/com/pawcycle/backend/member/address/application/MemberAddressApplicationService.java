@@ -7,7 +7,9 @@ import com.pawcycle.backend.member.persistence.MemberRepository;
 import com.pawcycle.backend.subscription.persistence.SubscriptionShippingPersistenceAdapter;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,16 +18,19 @@ public class MemberAddressApplicationService {
   private final MemberRepository members;
   private final MemberAddressRepository addresses;
   private final SubscriptionShippingPersistenceAdapter subscriptionShipping;
+  private final ApplicationEventPublisher events;
   private final Clock clock;
 
   public MemberAddressApplicationService(
       MemberRepository members,
       MemberAddressRepository addresses,
       SubscriptionShippingPersistenceAdapter subscriptionShipping,
+      ApplicationEventPublisher events,
       Clock clock) {
     this.members = members;
     this.addresses = addresses;
     this.subscriptionShipping = subscriptionShipping;
+    this.events = events;
     this.clock = clock;
   }
 
@@ -47,7 +52,7 @@ public class MemberAddressApplicationService {
       member.assignDefaultAddress(address);
       members.saveAndFlush(member);
     }
-    subscriptionShipping.releaseAddressHolds(memberId);
+    events.publishEvent(new MemberDefaultAddressChangedEvent(memberId));
     return address.getId();
   }
 
@@ -66,7 +71,7 @@ public class MemberAddressApplicationService {
         request.addressLine1(),
         request.addressLine2(),
         now());
-    subscriptionShipping.releaseAddressHolds(memberId);
+    events.publishEvent(new MemberDefaultAddressChangedEvent(memberId));
   }
 
   @Transactional
@@ -93,7 +98,7 @@ public class MemberAddressApplicationService {
             .orElseThrow(() -> notFound("ADDRESS_NOT_FOUND"));
     member.assignDefaultAddress(address);
     members.saveAndFlush(member);
-    subscriptionShipping.releaseAddressHolds(memberId);
+    events.publishEvent(new MemberDefaultAddressChangedEvent(memberId));
   }
 
   @Transactional
@@ -140,7 +145,7 @@ public class MemberAddressApplicationService {
   }
 
   private LocalDateTime now() {
-    return LocalDateTime.now(clock);
+    return LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
   }
 
   private static MemberAddressException notFound(String code) {

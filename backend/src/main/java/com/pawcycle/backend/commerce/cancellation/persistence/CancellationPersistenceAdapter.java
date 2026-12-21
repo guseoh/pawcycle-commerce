@@ -125,7 +125,7 @@ public class CancellationPersistenceAdapter {
   }
 
   private static final BasicTypeImpl<Timestamp> LEGACY_TIMESTAMP_TYPE =
-      new BasicTypeImpl<>(JdbcTimestampJavaType.INSTANCE, new CancellationTimestampJdbcType());
+      new BasicTypeImpl<>(JdbcTimestampJavaType.INSTANCE, com.pawcycle.backend.foundation.persistence.LegacyTimestampJdbcType.INSTANCE);
 
   private static BasicTypeImpl<Timestamp> timestampType() {
     return LEGACY_TIMESTAMP_TYPE;
