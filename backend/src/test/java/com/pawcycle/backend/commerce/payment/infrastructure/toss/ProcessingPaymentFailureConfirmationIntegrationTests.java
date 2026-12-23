@@ -53,8 +53,12 @@ import org.springframework.transaction.support.TransactionTemplate;
  * #417 Phase 2b (PWC-0134) on disposable MySQL with the real Toss query parser behind a fake HTTP
  * server. Recovery must never call the provider confirm endpoint, and a stop or refusal must leave
  * payment, order, inventory, ledger, cart, coupon, notifications and audit untouched.
+ *
+ * <p>The command property turns background scheduling off, as in the real one-shot process. A job
+ * that uses the transaction manager while {@link #start} stubs its spy breaks the stubbing. The
+ * command itself is not registered here because this is a web application context.
  */
-@SpringBootTest
+@SpringBootTest(properties = "pawcycle.maintenance.confirm-processing-payment-failure.enabled=true")
 @ActiveProfiles({"test", "local-integration"})
 class ProcessingPaymentFailureConfirmationIntegrationTests {
   private static final List<String> ACTIONS =
