@@ -18,7 +18,7 @@ on:
   workflow_run:
     workflows: [Repository Validation, Production Release Readiness]
     types: [completed]
-  pull_request_target:
+  pull_request:
     types: [opened, ready_for_review, reopened, closed, review_requested, synchronize]
   pull_request_review:
     types: [submitted]
@@ -34,6 +34,8 @@ permissions:
 jobs:
   discord:
     name: Discord collaboration report
+    # Fork pull requests get no secrets, so the webhook could not be used.
+    if: github.event.pull_request == null || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
