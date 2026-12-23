@@ -16,7 +16,9 @@ NON_IMAGE_FILES = frozenset({
 NON_IMAGE_PREFIXES = (
     "docs/", ".agents/", ".githooks/", ".github/scripts/",
     ".github/fixtures/", "scripts/", "qa/", "infra/performance/",
-    "infra/local-integration/", "infra/oci-capacity-cron/", "backend/src/test/",
+    "infra/local-integration/", "backend/src/test/",
+    # Removed A1 monitor paths: diffs that delete or revert them must not publish images.
+    "infra/oci-a1/", "infra/oci-capacity-cron/",
 )
 PUBLISH_WORKFLOW = ".github/workflows/publish-production-images.yml"
 BUILD_FILES = frozenset({PUBLISH_WORKFLOW, ".dockerignore",
