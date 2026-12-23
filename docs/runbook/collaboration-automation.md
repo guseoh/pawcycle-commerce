@@ -65,7 +65,9 @@ Discord는 GitHub 상태를 알리는 보조 채널이다.
 
 - PR/Review/Issue/Repository Validation 이벤트를 제한된 context로 요약한다.
 - `DISCORD_WEBHOOK_URL`은 GitHub Actions Secret으로만 관리한다.
-- `pull_request_target` 또는 `workflow_run`에서 PR head의 임의 코드를 Secret과 함께 실행하지 않는다.
+- PR 이벤트는 `pull_request`로 받는다. GitHub가 2026-12-02부터 공개 저장소의 `pull_request_target`을 기본 차단하므로 이 trigger를 쓰지 않는다([GitHub 공지](https://blog.github.com/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2/)).
+- PR 이벤트에서도 스크립트는 기본 branch에서 checkout하고, PR head의 임의 코드를 Secret과 함께 실행하지 않는다. `workflow_run`도 같다.
+- Fork PR은 Secret을 받지 못하므로 알림과 CodeRabbit reminder를 건너뛴다. 병합 충돌이 있는 PR은 `pull_request` workflow가 실행되지 않아 충돌을 풀 때까지 알림이 오지 않는다.
 - task ID를 확인할 수 없으면 추측하지 않고 `기록 없음`으로 표시한다.
 - 알림 성공 여부가 CI·Review·병합 판정을 대신하지 않는다.
 

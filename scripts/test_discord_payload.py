@@ -130,7 +130,7 @@ class DiscordPayloadTests(unittest.TestCase):
             "user": {"login": "author"},
             "draft": False,
         }
-        context = collector.collect("pull_request_target", {"action": "opened", "pull_request": pr}, "guseoh/pawcycle-commerce", FakeApi())
+        context = collector.collect("pull_request", {"action": "opened", "pull_request": pr}, "guseoh/pawcycle-commerce", FakeApi())
         raw_context = json.dumps(context, ensure_ascii=False)
         raw_payload = json.dumps(discord.build_payload(context), ensure_ascii=False)
         for secret in ("do-not-send", "hidden", "AWS_SECRET_ACCESS_KEY", "CLIENT_SECRET"):
