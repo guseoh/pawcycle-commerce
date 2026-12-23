@@ -43,7 +43,7 @@ backend 로그 → Alloy → Loki 규칙 ┘    (critical / warning 채널, Watc
 
 - 결제창이 닫힌 지 10분이 넘었는데 PROCESSING인 일반 결제가 있다(#417).
 - 로그에서 `payment.confirm.finished`가 없는 `paymentId`와 `External call failed`를 찾는다.
-- 결제사에서 승인(DONE)된 것이 확인되면 [PAYMENT-RECOVERY-001](PAYMENT-RECOVERY-001-processing-success.md)의 성공 확정 명령을 쓴다. 결제사 실패로 끝난 건의 실패 확정은 아직 없다(R1).
+- 결제사에서 승인(DONE)된 것이 확인되면 [PAYMENT-RECOVERY-001](PAYMENT-RECOVERY-001-processing-success.md)의 성공 확정 명령을 쓴다. 같은 결제의 실패(ABORTED·EXPIRED)가 확인되면 작업자 배제를 마친 뒤 [PAYMENT-RECOVERY-002](PAYMENT-RECOVERY-002-processing-failure.md)의 실패 확정 명령을 쓴다. 그 밖의 결과(미발견·조회 불가·진행 중·취소)면 상태를 바꾸지 말고 조사한다.
 
 ### PawCycleUnknownPaymentAging
 
