@@ -2,6 +2,7 @@ package com.pawcycle.backend.member.address.api;
 
 import com.pawcycle.backend.commerce.common.error.CommerceException;
 import com.pawcycle.backend.common.error.ApiErrorResponse;
+import com.pawcycle.backend.common.error.UnexpectedErrors;
 import com.pawcycle.backend.member.address.application.MemberAddressException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,10 +28,12 @@ public class MemberAddressExceptionHandler {
   }
 
   @ExceptionHandler(Exception.class)
-  ResponseEntity<ApiErrorResponse> unexpected(Exception exception) {
-    log.error("Unexpected exception while processing member address request", exception);
-    return ResponseEntity.internalServerError()
-        .body(ApiErrorResponse.withoutFieldErrors(
-            "MEMBER_ADDRESS_UNAVAILABLE", "배송지 요청을 처리하지 못했습니다."));
+  ResponseEntity<ApiErrorResponse> unexpected(Exception exception) throws Exception {
+    return UnexpectedErrors.internalError(
+        log,
+        "member-address",
+        exception,
+        "MEMBER_ADDRESS_UNAVAILABLE",
+        "배송지 요청을 처리하지 못했습니다.");
   }
 }

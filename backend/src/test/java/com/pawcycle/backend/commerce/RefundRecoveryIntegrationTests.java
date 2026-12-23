@@ -17,7 +17,7 @@ import com.pawcycle.backend.commerce.audit.application.AdminAuditService;
 import com.pawcycle.backend.commerce.cancellation.application.CancellationService;
 import com.pawcycle.backend.commerce.common.error.CommerceException;
 import com.pawcycle.backend.commerce.refund.application.RefundService;
-import com.pawcycle.backend.commerce.refund.infrastructure.toss.TossRefundAdapter;
+import com.pawcycle.backend.commerce.refund.application.TossRefundAdapter;
 import com.pawcycle.backend.commerce.refund.persistence.RefundPersistenceAdapter;
 import com.pawcycle.backend.commerce.returning.application.ReturnService;
 import com.pawcycle.backend.support.AfterSalesFixtures;
@@ -58,6 +58,7 @@ import tools.jackson.databind.ObjectMapper;
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class RefundRecoveryIntegrationTests {
   @Autowired private RefundService refunds;
+  @Autowired private com.pawcycle.backend.commerce.membership.application.MembershipReevaluationService reevaluation;
   @Autowired private RefundPersistenceAdapter rows;
   @Autowired private CancellationService cancellations;
   @Autowired private ReturnService returns;
@@ -179,28 +180,28 @@ class RefundRecoveryIntegrationTests {
   }
 
   @Test
-  void unconfiguredProviderLeavesCommittedProcessingAndRecoveryUsesReconcile() {
+  void unconfiguredProviderKeepsReadyAndSubsequentProcessCompletes() {
     OrderFixture o = cancelled(BigDecimal.ONE);
     long id = refund(o);
     when(provider.isConfigured()).thenReturn(false);
     assertError(() -> refunds.process(id), 503, "REFUND_PROVIDER_UNAVAILABLE");
-    assertThat(f.text("SELECT status FROM refunds WHERE id=?", id)).isEqualTo("PROCESSING");
-    assertThat(jdbc.queryForObject("SELECT processed_at FROM refunds WHERE id=?", Timestamp.class, id)).isNotNull();
+    assertThat(f.text("SELECT status FROM refunds WHERE id=?", id)).isEqualTo("READY");
+    assertThat(jdbc.queryForObject("SELECT processed_at FROM refunds WHERE id=?", Timestamp.class, id)).isNull();
     when(provider.isConfigured()).thenReturn(true);
-    when(provider.reconcile(anyString())).thenReturn(new TossRefundAdapter.RefundResult("SUCCEEDED", "RECOVERED"));
-    assertThat(refunds.reconcile(id).status()).isEqualTo("SUCCEEDED");
+    when(provider.refund(anyString(), any())).thenReturn(new TossRefundAdapter.RefundResult("SUCCEEDED", "RECOVERED"));
+    assertThat(refunds.process(id).status()).isEqualTo("SUCCEEDED");
     assertCompleted(o, id, "CANCELLATION");
   }
 
   @Test
-  void timeoutPreservesProcessingAndUnknownRecoveryAtCapDeduplicatesActionNotification() {
+  void timeoutTransitionsToUnknownAndRecoveryAtCapDeduplicatesActionNotification() {
     OrderFixture o = cancelled(BigDecimal.ONE);
     long id = refund(o);
     when(provider.isConfigured()).thenReturn(true);
     when(provider.refund(anyString(), any())).thenThrow(new IllegalStateException("fixture timeout"));
-    assertThat(refunds.process(id).status()).isEqualTo("PROCESSING");
+    assertThat(refunds.process(id).status()).isEqualTo("UNKNOWN");
     assertThat(f.text("SELECT provider_status FROM refunds WHERE id=?", id)).isEqualTo("NO_RESPONSE");
-    jdbc.update("UPDATE refunds SET status='UNKNOWN',reconciliation_attempts=8 WHERE id=?", id);
+    jdbc.update("UPDATE refunds SET reconciliation_attempts=8 WHERE id=?", id);
     when(provider.reconcile(anyString())).thenReturn(new TossRefundAdapter.RefundResult("UNKNOWN", "NO_RESPONSE"));
     assertThat(refunds.reconcile(id).status()).isEqualTo("UNKNOWN");
     assertThat(refunds.reconcile(id).reconciliationAttempts()).isEqualTo(10);
@@ -344,6 +345,10 @@ class RefundRecoveryIntegrationTests {
     assertThat(f.text("SELECT status FROM member_coupons WHERE id=?", o.coupon())).isEqualTo("AVAILABLE");
     assertThat(jdbc.queryForObject("SELECT reserved_order_id FROM member_coupons WHERE id=?", Long.class, o.coupon())).isNull();
     assertThat(jdbc.queryForObject("SELECT used_at FROM member_coupons WHERE id=?", Timestamp.class, o.coupon())).isNull();
+    // Refund completion only records a request; the job evaluates the grade afterwards.
+    assertThat(f.integer("SELECT COUNT(*) FROM membership_reevaluation_requests WHERE member_id=?", o.member())).isEqualTo(1);
+    reevaluation.processDue(1000);
+    assertThat(f.integer("SELECT COUNT(*) FROM membership_reevaluation_requests WHERE member_id=?", o.member())).isZero();
     assertThat(f.integer("SELECT COUNT(*) FROM member_memberships WHERE member_id=?", o.member())).isEqualTo(1);
     assertThat(f.integer("SELECT COUNT(*) FROM membership_histories WHERE member_id=?", o.member())).isEqualTo(1);
     assertThat(f.integer("SELECT COUNT(*) FROM notifications WHERE member_id=? AND reference_type='REFUND' AND reference_id=? AND type=?", o.member(), id, source + "_COMPLETED")).isEqualTo(1);

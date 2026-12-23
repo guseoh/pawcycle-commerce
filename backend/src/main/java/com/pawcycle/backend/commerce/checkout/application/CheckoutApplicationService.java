@@ -76,8 +76,10 @@ public class CheckoutApplicationService {
             throw new CommerceException(409, "CART_EMPTY", "장바구니가 비어 있습니다.");
           }
           BigDecimal original = BigDecimal.ZERO;
+          java.util.Set<Long> purchasableIds =
+              checkout.purchasableSkuIds(items.stream().map(CheckoutCartItem::skuId).toList());
           for (CheckoutCartItem item : items) {
-            if (!checkout.isPurchasable(item.skuId())) {
+            if (!purchasableIds.contains(item.skuId())) {
               throw new CommerceException(409, "SKU_NOT_PURCHASABLE", "구매할 수 없는 SKU입니다.");
             }
             original =

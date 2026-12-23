@@ -52,23 +52,41 @@ public class InventoryEntity {
   }
 
   public void release(int quantity) {
+    requirePositive(quantity);
+    if (reservedQuantity < quantity) {
+      throw new IllegalStateException("Cannot release " + quantity + " when reserved=" + reservedQuantity);
+    }
     availableQuantity += quantity;
     reservedQuantity -= quantity;
     version++;
   }
 
   public void deduct(int quantity) {
+    requirePositive(quantity);
+    if (reservedQuantity < quantity) {
+      throw new IllegalStateException("Cannot deduct " + quantity + " when reserved=" + reservedQuantity);
+    }
     reservedQuantity -= quantity;
     version++;
   }
 
   public void restore(int quantity) {
+    requirePositive(quantity);
     availableQuantity += quantity;
     version++;
   }
 
   public void adjust(int delta) {
+    if (availableQuantity + delta < 0) {
+      throw new IllegalStateException("Cannot adjust available=" + availableQuantity + " by delta=" + delta);
+    }
     availableQuantity += delta;
     version++;
+  }
+
+  private static void requirePositive(int quantity) {
+    if (quantity <= 0) {
+      throw new IllegalArgumentException("Quantity must be positive: " + quantity);
+    }
   }
 }

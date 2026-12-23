@@ -4,6 +4,7 @@ import com.pawcycle.backend.recommendation.application.RecommendationException;
 import com.pawcycle.backend.recommendation.application.RecommendationPetNotFoundException;
 
 import com.pawcycle.backend.common.error.ApiErrorResponse;
+import com.pawcycle.backend.common.error.UnexpectedErrors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -29,9 +30,7 @@ class RecommendationExceptionHandler {
   }
 
   @ExceptionHandler(Exception.class)
-  ResponseEntity<ApiErrorResponse> unexpected(Exception exception) {
-    log.error("Unexpected exception while processing recommendation request", exception);
-    return ResponseEntity.internalServerError()
-        .body(ApiErrorResponse.withoutFieldErrors("INTERNAL_ERROR", "요청을 처리할 수 없습니다."));
+  ResponseEntity<ApiErrorResponse> unexpected(Exception exception) throws Exception {
+    return UnexpectedErrors.internalError(log, "recommendation", exception);
   }
 }

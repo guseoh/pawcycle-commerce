@@ -17,16 +17,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 /** 여러 MVC endpoint의 framework-level validation 오류를 하나의 HTTP 계약으로 변환한다. */
 @Order(Ordered.HIGHEST_PRECEDENCE)
-@RestControllerAdvice(basePackages = {
-  "com.pawcycle.backend.commerce",
-  "com.pawcycle.backend.catalog.admin.api",
-  "com.pawcycle.backend.catalog.product.api",
-  "com.pawcycle.backend.catalog.engagement.api",
-  "com.pawcycle.backend.member.address.api",
-  "com.pawcycle.backend.recommendation.api",
-  "com.pawcycle.backend.interaction.api",
-  "com.pawcycle.backend.subscription"
-})
+@RestControllerAdvice(basePackages = "com.pawcycle.backend")
 public class CommonValidationExceptionHandler {
   @ExceptionHandler(MethodArgumentNotValidException.class)
   ResponseEntity<ApiErrorResponse> methodArgumentNotValid(MethodArgumentNotValidException exception) {

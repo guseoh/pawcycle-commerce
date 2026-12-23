@@ -1,17 +1,17 @@
 package com.pawcycle.backend.commerce.order.application;
 
 import com.pawcycle.backend.commerce.common.error.CommerceException;
+import com.pawcycle.backend.commerce.order.domain.OrderActionPolicy;
 import com.pawcycle.backend.commerce.order.persistence.OrderPersistenceAdapter;
 import com.pawcycle.backend.commerce.order.model.OrderView;
 import com.pawcycle.backend.commerce.order.model.OrderReadModel;
 import com.pawcycle.backend.commerce.order.persistence.QuickReorderPersistenceAdapter;
 import java.sql.Timestamp;
 import java.time.Clock;
-import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
@@ -35,10 +35,12 @@ public class OrderApplicationService {
     this.returnRequestDays = returnRequestDays;
   }
 
+  @Transactional(readOnly = true)
   public List<OrderReadModel.Summary> orders(long memberId) {
     return orders.findOrders(memberId);
   }
 
+  @Transactional(readOnly = true)
   public OrderReadModel.Detail order(long memberId, long orderId) {
     OrderView view = orders.findOrder(memberId, orderId);
     if (view == null) throw new CommerceException(404, "ORDER_NOT_FOUND", "요청한 리소스를 찾을 수 없습니다.");
@@ -63,26 +65,17 @@ public class OrderApplicationService {
   }
 
   private OrderReadModel.Detail detail(OrderView view) {
-    List<String> actions = new ArrayList<>();
     OrderView.Delivery delivery = view.delivery();
-    if ("PAID".equals(view.status())
-        && delivery != null
-        && "PREPARING".equals(delivery.status())
-        && view.cancellation() == null) {
-      actions.add("REQUEST_CANCELLATION");
-    }
     Timestamp deliveredAt = delivery == null ? null : delivery.deliveredAt();
-    boolean returnWindowOpen =
-        deliveredAt != null
-            && !deliveredAt.toInstant()
-                .plus(returnRequestDays, ChronoUnit.DAYS)
-                .isBefore(clock.instant());
-    if (delivery != null
-        && "DELIVERED".equals(delivery.status())
-        && returnWindowOpen
-        && view.returnRequest() == null) {
-      actions.add("REQUEST_RETURN");
-    }
+    List<String> actions =
+        OrderActionPolicy.availableActions(
+            view.status(),
+            delivery == null ? null : delivery.status(),
+            deliveredAt == null ? null : deliveredAt.toInstant(),
+            clock::instant,
+            returnRequestDays,
+            view.cancellation() != null,
+            view.returnRequest() != null);
     return new OrderReadModel.Detail(view, actions);
   }
 }

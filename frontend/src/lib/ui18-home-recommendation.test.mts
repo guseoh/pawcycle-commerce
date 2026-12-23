@@ -68,7 +68,7 @@ test("home browsing retains subscription entry, member CSRF quickadd and compari
   const card = await readFile(new URL("../components/catalog-product-card.tsx", import.meta.url), "utf8");
   assert.match(card, /aria-label=\{`\$\{productName\} 비교에 담기`\}/);
   assert.match(card, /auth.executeWithCsrf\(\(csrf\) => cartApi.add\(singleSku.skuId, 1, csrf\)\)/);
-  assert.match(card, /if \(auth.status !== "authenticated"\) return null/);
+  assert.match(card, /if \(auth\.status !== "authenticated"\) return <Link className="button button-secondary" href=\{href\}>상품 보기<\/Link>/);
   const section = await readFile(new URL("../components/recommendation-section.tsx", import.meta.url), "utf8");
   assert.match(section, /recommendationRequestId: response.requestId/);
   assert.match(section, /recommendationRequestId: requestId/);

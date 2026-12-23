@@ -50,7 +50,7 @@ public class DeliveryPersistenceAdapter {
   public void transition(long deliveryId, String from, String to, String failureReason) {
     deliveries
         .findById(deliveryId)
-        .ifPresent(delivery -> delivery.transition(to, failureReason, now()));
+        .ifPresent(delivery -> delivery.transition(from, to, failureReason, now()));
   }
 
   @Transactional(readOnly = true)

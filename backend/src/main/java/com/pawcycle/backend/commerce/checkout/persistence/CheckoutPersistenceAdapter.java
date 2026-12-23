@@ -26,9 +26,11 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Repository;
 
@@ -116,25 +118,29 @@ public class CheckoutPersistenceAdapter {
   }
 
   public boolean isPurchasable(long skuId) {
-    Long count =
+    return purchasableSkuIds(List.of(skuId)).contains(skuId);
+  }
+
+  public Set<Long> purchasableSkuIds(Collection<Long> skuIds) {
+    if (skuIds == null || skuIds.isEmpty()) return Set.of();
+    return Set.copyOf(
         entityManager
             .createQuery(
                 """
-                select count(sku)
+                select sku.id
                 from Sku sku
                 join sku.product product
                 join product.category category
-                where sku.id = :skuId
+                where sku.id in :skuIds
                   and sku.status = :skuStatus
                   and product.status = :productStatus
                   and category.active = true
                 """,
                 Long.class)
-            .setParameter("skuId", skuId)
+            .setParameter("skuIds", skuIds)
             .setParameter("skuStatus", SkuStatus.ACTIVE)
             .setParameter("productStatus", ProductStatus.PUBLIC)
-            .getSingleResult();
-    return count == 1L;
+            .getResultList());
   }
 
   public CouponRule findCouponRule(long memberId, long memberCouponId) {

@@ -421,7 +421,7 @@ def collect(event_name: str, payload: dict[str, Any], repository: str, api: GitH
         )
         return context
 
-    if event_name == "pull_request_target":
+    if event_name == "pull_request":
         pr = payload.get("pull_request") or {}
         if action == "closed" and pr.get("merged"):
             event = "pr_merged"

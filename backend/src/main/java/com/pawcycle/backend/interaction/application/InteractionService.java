@@ -48,6 +48,8 @@ public class InteractionService {
   public void record(long memberId, List<InteractionEventCommand> events) {
     if (events == null || events.isEmpty() || events.size() > 50) throw invalid("events");
     Instant now = clock.instant();
+    java.util.Set<Long> verifiedPets = new java.util.HashSet<>();
+    java.util.Set<Long> verifiedProducts = new java.util.HashSet<>();
     for (InteractionEventCommand event : events) {
       if (event == null) throw invalid("event");
       String eventId = uuid(event.eventId(), "eventId");
@@ -66,11 +68,17 @@ public class InteractionService {
           || type == InteractionEventType.RECOMMENDATION_CLICK) {
         if (productId == null || requestId == null) throw invalid("recommendation event");
       }
-      if (petId != null && !repository.petBelongsToMember(petId, memberId)) {
-        throw new InteractionException(404, "PET_NOT_FOUND", "Pet을 찾을 수 없습니다.");
+      if (petId != null && !verifiedPets.contains(petId)) {
+        if (!repository.petBelongsToMember(petId, memberId)) {
+          throw new InteractionException(404, "PET_NOT_FOUND", "Pet을 찾을 수 없습니다.");
+        }
+        verifiedPets.add(petId);
       }
-      if (productId != null && !repository.productExists(productId)) {
-        throw new InteractionException(404, "PRODUCT_NOT_FOUND", "상품을 찾을 수 없습니다.");
+      if (productId != null && !verifiedProducts.contains(productId)) {
+        if (!repository.productExists(productId)) {
+          throw new InteractionException(404, "PRODUCT_NOT_FOUND", "상품을 찾을 수 없습니다.");
+        }
+        verifiedProducts.add(productId);
       }
       String contextJson = context == null ? null : writeJson(context);
       repository.insert(

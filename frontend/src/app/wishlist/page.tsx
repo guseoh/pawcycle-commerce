@@ -56,8 +56,8 @@ function WishlistForMember() {
   }, [busy, removed, undoError]);
 
   async function remove(item: WishlistItem) {
-    if (removed) { setRemoveBlockedMessage("먼저 현재 알림의 되돌리기를 완료하거나 닫아 주세요."); return; }
     if (busy !== null) return;
+    if (undoTimerRef.current !== null) { window.clearTimeout(undoTimerRef.current); undoTimerRef.current = null; }
     setRemoveBlockedMessage(null);
     setBusy(item.productId); setItemErrors((current) => { const next = { ...current }; delete next[item.productId]; return next; });
     try {
@@ -88,9 +88,9 @@ function WishlistForMember() {
 
   if (items === null && !listError) return <LoadingState>찜한 상품을 불러오고 있습니다.</LoadingState>;
   if (listError) return <ErrorState title="찜한 상품을 불러오지 못했습니다." message={listError} onRetry={load} />;
-  return <section className="wishlist-page"><header className="page-heading"><p className="eyebrow">Wishlist</p><h1 id="wishlist-title" tabIndex={-1}>찜한 상품</h1><p>저장한 상품 {items?.length ?? 0}개를 확인하고 상품 상세로 이동할 수 있어요.</p></header>
+  return <section className="wishlist-page"><header className="page-heading"><p className="eyebrow">찜한 상품</p><h1 id="wishlist-title" tabIndex={-1}>찜한 상품</h1><p>저장한 상품 {items?.length ?? 0}개를 확인하고 상품 상세로 이동할 수 있어요.</p></header>
     {removeBlockedMessage ? <p className="field-help" role="status">{removeBlockedMessage}</p> : null}
-    {items?.length ? <ul className="wishlist-list">{items.map((item) => <li className="wishlist-row" key={item.productId}><div><h2>{item.productName}</h2><p>저장한 시점 <time dateTime={item.createdAt}>{formatDateTime(item.createdAt, "Asia/Seoul")}</time></p>{itemErrors[item.productId] ? <p className="field-error" role="alert">{itemErrors[item.productId]} <button type="button" onClick={() => void remove(item)}>다시 시도</button></p> : null}</div><div className="button-row"><Link className="button button-secondary" href={`/products/${item.productId}`} aria-label={`${item.productName} 상품 보기`}>상품 보기</Link><button className="button button-danger wishlist-remove" type="button" disabled={busy !== null || removed !== null} aria-label={`${item.productName} 찜한 상품에서 제거`} onClick={() => void remove(item)}>{busy === item.productId ? "제거 중" : "찜 해제"}</button></div></li>)}</ul> : <div className="empty-callout"><strong>저장한 상품이 없어요.</strong><Link href="/products">상품 둘러보기</Link></div>}
+    {items?.length ? <ul className="wishlist-list">{items.map((item) => <li className="wishlist-row" key={item.productId}><div><h2>{item.productName}</h2><p>저장한 시점 <time dateTime={item.createdAt}>{formatDateTime(item.createdAt, "Asia/Seoul")}</time></p>{itemErrors[item.productId] ? <p className="field-error" role="alert">{itemErrors[item.productId]} <button type="button" onClick={() => void remove(item)}>다시 시도</button></p> : null}</div><div className="button-row"><Link className="button button-secondary" href={`/products/${item.productId}`} aria-label={`${item.productName} 상품 보기`}>상품 보기</Link><button className="button button-danger wishlist-remove" type="button" disabled={busy !== null} aria-label={`${item.productName} 찜한 상품에서 제거`} onClick={() => void remove(item)}>{busy === item.productId ? "제거 중" : "찜 해제"}</button></div></li>)}</ul> : <div className="empty-callout"><strong>저장한 상품이 없어요.</strong><Link href="/products">상품 둘러보기</Link></div>}
     <Link className="text-link" href="/products">계속 쇼핑하기</Link>
     {removed ? <aside className="wishlist-undo-toast" role={undoError ? "alert" : "status"} aria-live="polite"><p>{undoError ?? `${removed.productName}을 찜한 상품에서 제거했어요.`}</p><button className="button button-secondary" type="button" disabled={busy !== null} aria-label={`${removed.productName} 다시 저장`} onClick={() => void undo()}>{busy === removed.productId ? "저장 중" : undoError ? "다시 저장" : "되돌리기"}</button><button className="icon-button" type="button" aria-label="알림 닫기" onClick={() => { if (undoTimerRef.current !== null) { window.clearTimeout(undoTimerRef.current); undoTimerRef.current = null; } setRemoved(null); setUndoError(null); setRemoveBlockedMessage(null); }}>닫기</button></aside> : null}
   </section>;

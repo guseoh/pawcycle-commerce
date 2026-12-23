@@ -34,14 +34,15 @@ classifier와 component lane은 PR metadata 검증이 끝날 때까지 기다리
 
 GitHub Ruleset/Branch Protection에서 required check를 지정할 때는 workflow 이름이 아니라 최종 집계 check 이름인 **`Application validation`**을 사용한다.
 
-변경 분류 원칙은 다음과 같다.
+변경 분류 원칙(`scripts/classify-validation-changes.py` 및 `docs/runbook/lean-harness.md` §9 기준)은 다음과 같다.
 
 - Backend 내부 → Backend
 - Backend 외부 HTTP contract → Backend + Frontend
 - Frontend → Frontend
-- Production runtime/contract → Production
-- Harness 문서·역할·Skill·task validator → Harness
-- classifier 또는 workflow처럼 lane 선택 의미를 바꾸는 파일 → fail-safe 전체
+- Production runtime/contract → Production (`infra/production/{backend,frontend}.Dockerfile*`는 해당 앱 lane도 함께 선택)
+- Harness 문서·역할·등록된 Skill의 Markdown·task validator → Harness
+- `qa/**`, `infra/performance/**`의 Markdown 근거·설명 → Harness; 실행 입력·fixture·workload·계측 → fail-safe 전체
+- `infra/local-integration/**` 또는 classifier·workflow처럼 lane 선택 의미를 바꾸는 파일 → fail-safe 전체
 - 미분류 → fail-safe 전체
 
 `edited` event는 별도 `PR Metadata Validation`에서 title/body만 다시 검사하며 component CI를 재실행하지 않는다.
@@ -64,7 +65,9 @@ Discord는 GitHub 상태를 알리는 보조 채널이다.
 
 - PR/Review/Issue/Repository Validation 이벤트를 제한된 context로 요약한다.
 - `DISCORD_WEBHOOK_URL`은 GitHub Actions Secret으로만 관리한다.
-- `pull_request_target` 또는 `workflow_run`에서 PR head의 임의 코드를 Secret과 함께 실행하지 않는다.
+- PR 이벤트는 `pull_request`로 받는다. GitHub가 2026-12-02부터 공개 저장소의 `pull_request_target`을 기본 차단하므로 이 trigger를 쓰지 않는다([GitHub 공지](https://blog.github.com/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2/)).
+- PR 이벤트에서도 스크립트는 기본 branch에서 checkout하고, PR head의 임의 코드를 Secret과 함께 실행하지 않는다. `workflow_run`도 같다.
+- Fork PR은 Secret을 받지 못하므로 알림과 CodeRabbit reminder를 건너뛴다. 병합 충돌이 있는 PR은 `pull_request` workflow가 실행되지 않아 충돌을 풀 때까지 알림이 오지 않는다.
 - task ID를 확인할 수 없으면 추측하지 않고 `기록 없음`으로 표시한다.
 - 알림 성공 여부가 CI·Review·병합 판정을 대신하지 않는다.
 

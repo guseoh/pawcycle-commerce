@@ -1,164 +1,87 @@
 # 🐾 PawCycle Commerce
 
-> **반려동물 소모품의 반복 구매를 정기배송으로 관리하는 Commerce 프로젝트**
+반려동물 사료와 소모품을 한 번 구매하거나 정기배송으로 받아볼 수 있는 쇼핑몰입니다.
 
-PawCycle Commerce는 Commerce/Subscription 제품을 구현한 뒤 데이터 정합성, 운영 안정성, 성능 측정, 장애·복구, AI Lean Harness까지 실제 문제와 evidence를 기준으로 발전시키는 프로젝트다. 기술을 먼저 늘리기보다 현재 구조에서 문제를 재현·측정하고, 필요가 확인될 때 다음 기술과 아키텍처를 선택한다.
+## 정기배송은 이렇게 이용해요
 
-## 현재 상태
+사료가 아직 남았다면 이번 배송을 건너뛸 수 있습니다. PawCycle에서는 반려동물에 맞춰 배송 주기를 정하고, 신청 후에도 다음 일정을 바꿀 수 있습니다.
 
-- Product: 일반 구매와 정기배송 Commerce 기능 및 MVP4 제품 흐름 구현
-- Production deployment target: **없음**
-- CD: **DEFER**
-- 무중단 배포: **DEFER**
-- OCI: 승인된 후속 배포 방향이지만 아직 active Production target 또는 Production Verified 상태가 아님
-- AWS: 실제 운영 리소스는 종료했으며, active AWS 실행 경로·전용 검증·실행 Runbook은 저장소에서 retire
+## 대표 설계 결정
 
-AWS에서 수행했던 배포·관측·backup/restore·장애 대응·RDS 전환 준비 과정은 삭제하지 않는다. 당시의 실행 결과와 판단은 `docs/reports/**`, `docs/adr/**`, Git 및 Pull Request 이력에 역사적 evidence로 보존한다. PR별 학습 노트(`docs/learning/**`)는 2026-11-14에 [cs Vault `Project/pawCycle/PR학습노트`](https://github.com/guseoh/cs/tree/main/Project/pawCycle/PR%ED%95%99%EC%8A%B5%EB%85%B8%ED%8A%B8)로 옮겼으며 원본은 Git 이력에 남아 있다.
-
-## 프로젝트 핵심 축
-
-| Product | Operations | AI Lean Harness |
+| 주제 | 선택 | 실험 결과 |
 | --- | --- | --- |
-| Commerce / Subscription | 배포·관측·장애 대응·복구 | 목표·범위·위험·검증 통제 |
-| Subscription Lifecycle | 측정 기반 성능 개선 | Risk-based Workflow |
-| Idempotency / Reconciliation | Production Safety | Codex / CI / Review / Evidence |
+| 구독 목록 조회 | 연관 데이터를 페이지 단위로 일괄 조회 | 100건 기준 질의 **411 → 19회**, 응답시간 중앙값 **202 → 50ms** |
+| 상품 목록 캐시 | 반복 조회 경로에 Redis 적용 | 합성 부하 **250 RPS**, p95 **4.71ms** |
+| 정기배송 주문 생성 | 배치 크기·주기 조정, 큐 도입 보류 | **1만 건 생성**, 실패 0건, 완료 시간 **12분 24초 추정** |
 
-## 주요 구현
+### 구독 목록에서 반복 조회 제거
 
-### Product
+![페이지 크기별 관측 질의 수 중앙값. 10건은 51회에서 15회, 20건은 91회에서 15회, 100건은 411회에서 19회로 감소.](docs/assets/portfolio/subscription-query-count.png)
 
-- 공개 상품 목록·상세와 고객 Commerce 흐름
-- Session Login / Logout와 CSRF 보호
-- 정기배송 구독 생성·조회·변경·일정 관리
-- Subscription Snapshot과 Schedule
-- 주문·결제·환불·배송 관련 Commerce 상태 모델
-- 회원별 자원 소유권과 권한 경계
+| 페이지 크기 | 관측 질의 수 중앙값 전 → 후 | 응답시간 중앙값 전 → 후 |
+| ---: | ---: | ---: |
+| 10건 | 51 → 15 | 44 → 21ms |
+| 20건 | 91 → 15 | 84 → 19ms |
+| 100건 | 411 → 19 | 202 → 50ms |
 
-### Reliability
+- **선택** · 반려동물·스냅샷·구성품·다음 일정을 종류별로 조회하고 구독 ID로 묶습니다.
+- **비용** · DB 왕복이 줄고 응답 조립에 메모리를 사용합니다. 한 페이지는 최대 100건입니다.
+- **측정** · 동일한 구독 100건으로 3회 예열 후 조건별 9회 측정했습니다. 질의 수에는 헬스체크도 포함될 수 있습니다.
 
-- Idempotency 기반 중복 요청 방지와 성공 결과 replay
-- Idempotency retention / bounded cleanup
-- Subscription reconciliation과 단위 실패 격리
-- Migration 및 동시성 회귀 검증
-- Local disposable environment 기반 장애 재현
+[측정 원자료](docs/performance/OPS-PERF-001-local-query-measurement.md) · [목록 조립 코드](backend/src/main/java/com/pawcycle/backend/subscription/application/SubscriptionQueryApplicationService.java)
 
-### Observability / Operations
+### 상품 목록에 Redis를 선택한 이유
 
-- Docker / Docker Compose 기반 container 계약
-- Nginx reverse proxy와 GHCR immutable image 계약
-- Micrometer / Prometheus / Grafana / Alertmanager
-- Health / smoke / diagnosis 검증 자산
-- 장애 재현·복구와 운영 evidence 기록
+- **병목** · 반복 조회마다 DB 연결을 빌리고 응답을 다시 조립했습니다. 커넥션 풀을 확대한 실험에서는 지연이 악화됐습니다.
+- **선택** · 반복되는 목록 응답을 캐시했습니다. 현재 검색·필터·페이지 조회는 DB에서 직접 처리합니다.
 
-현재 `infra/production/**`의 남은 자산은 새 Cloud target에 자동 적용되는 배포 계약이 아니다. Dockerfile, Compose, Nginx, smoke·진단·관측처럼 공급자 중립적으로 재사용 가능한 저장소 자산이며, 실제 OCI deployment 계약은 별도 고위험 작업으로 다시 설계·승인한다.
+![캐시 적용 전후 p95는 6,854.56ms에서 4.71ms로, p99는 8,590.75ms에서 26.99ms로 감소했습니다.](docs/assets/portfolio/catalog-cache-latency.png)
+
+- **부하 실험** · 캐시 적용 후 목표 250 RPS를 처리했습니다. 시작하지 못한 반복 요청은 5,808건에서 0건, 커넥션 대기 수 최댓값은 116에서 0으로 줄었습니다.
+- **정합성** · 상품 변경이 커밋되면 캐시를 지우고 세대 번호를 올립니다. 이전 세대에서 시작한 조회는 결과를 캐시에 다시 쓸 수 없습니다.
+- **장애 비용** · Redis 읽기가 실패하면 DB에서 조회합니다. 이때 반복 조회 부하도 DB로 돌아옵니다.
+
+[부하 실험](docs/reports/PERF-PH10-008/PERF-PH10-008-phase10-conclusion.md) · [캐시 설계 결정](docs/adr/ARCH-014-product-list-redis-cache.md) · [조건부 저장 코드](backend/src/main/java/com/pawcycle/backend/catalog/product/application/ProductListCache.java)
+
+### 정기배송 주문 1만 건에서 큐를 보류한 이유
+
+![배치 크기와 실행 간격 조정 전후의 실측 처리 시간과 배치 대기. 대기를 포함한 완료 추정은 107분 15초에서 12분 24초로 줄었습니다.](docs/assets/portfolio/subscription-batch-time.png)
+
+- **병목** · 순수 처리 시간은 495.2초에서 458.7초로 줄었습니다. 전체 완료 시간의 차이는 주로 배치 사이 대기에서 생겼습니다.
+- **결정** · 조정 후 20개 배치가 주문 1만 건을 생성했습니다. 실측 458.7초에 대기 19회 × 15초를 더하면 실험 목표인 15분 이내입니다.
+- **재검토 조건** · 재시작 후 대기 작업을 보존하거나 소비자를 독립적으로 확장해야 할 때 큐를 다시 검토합니다.
+
+[주문 생성 코드](backend/src/main/java/com/pawcycle/backend/subscription/automation/SubscriptionOrderProcessor.java) · [실험 설정과 기준 측정의 지표 대조 오류](docs/reports/PERF-PH10-008/PERF-PH10-008-phase10-conclusion.md)
+
+## OCI 아키텍처와 운영
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/portfolio/oci-dark.png">
+  <img src="docs/assets/portfolio/oci.png" alt="OCI 단일 호스트의 Nginx, Next.js, Spring Boot와 관측 스택. 주문·구독 데이터는 별도 Managed MySQL에 저장합니다.">
+</picture>
+
+Nginx는 화면 요청을 Next.js로, API 요청을 Spring Boot로 보냅니다. 관측 경로에서는 Prometheus가 내부 프록시를 통해 백엔드 지표를 가져옵니다.
+
+- **배포** · Nginx·Next.js·Spring Boot를 한 호스트에 수동 배포합니다. Managed MySQL은 별도로 관리합니다.
+- **관측** · 1 OCPU·6GB 호스트에서 Prometheus와 Grafana를 별도 Compose로 운영합니다. 호스트 장애 시 서비스와 관측이 함께 영향을 받습니다.
+- **OCI 점검** · 상품 화면·API 응답과 지표 수집을 확인했습니다. 위 성능 수치는 격리된 합성 실험 결과입니다.
+- **향후 AWS 재배포** · 다중 인스턴스의 스케줄 중복 실행, 호스트 장애 전환, DB 복구가 남은 검증 항목입니다.
+
+[OCI 운영 이력](docs/architecture/production-operations-overview.md) · [관측 설계 결정](docs/adr/ARCH-012-production-observability-boundary.md)
+
+## 백엔드 설계
+
+- **구독 변경** · 컨트롤러는 HTTP 응답, 서비스는 트랜잭션과 상태 변경, 저장 계층은 SQL과 행 잠금을 담당합니다.
+- **중복 요청** · 같은 일시정지 요청이 동시에 들어와도 상태는 한 번만 바뀝니다. 나머지 요청에는 기존 결과를 반환합니다. [동시 요청 테스트](backend/src/test/java/com/pawcycle/backend/subscription/SubscriptionIdempotencyConcurrencyIntegrationTests.java)
+- **실패 격리** · 회차 보정은 구독마다 독립 트랜잭션을 엽니다. 한 구독에서 오류가 나도 다음 구독을 처리합니다. [보정 통합 테스트](backend/src/test/java/com/pawcycle/backend/subscription/SubscriptionReconciliationIntegrationTests.java)
+- **확장 한계** · 보정할 활성 구독 ID를 한 번에 읽습니다. 구독 수가 늘 때 확인할 지표는 보정 한 주기의 실행 시간과 메모리입니다. [보정 코드](backend/src/main/java/com/pawcycle/backend/subscription/application/SubscriptionReconciliationApplicationService.java)
 
 ## 기술 스택
 
-- Backend: **Java · Spring Boot · Spring Security · Spring Data JPA · Micrometer · Gradle**
-- Frontend: **Next.js · React · TypeScript · Node.js**
-- Data: **MySQL · Flyway**
-- Runtime/Packaging: **Docker · Docker Compose · Nginx · GHCR**
-- Observability: **Prometheus · Grafana · Alertmanager**
-- Engineering: **GitHub Actions · CodeRabbit · ChatGPT · Codex · GitHub MCP**
-
-## 아키텍처 방향
-
-현재 저장소가 유지하는 기본 application topology는 다음과 같다.
-
-```text
-Client
-  │
-  ▼
-Nginx
-  ├──────────────► Next.js
-  │
-  └──────────────► Spring Boot
-                       │
-                       ▼
-                     MySQL
-                       │
-              ┌────────┴────────┐
-              ▼                 ▼
-        Reconciliation      Idempotency
-              │
-              ▼
-           Metrics
-              │
-       Prometheus / Grafana
-```
-
-이 topology가 현재 특정 Cloud에서 Production으로 실행 중이라는 의미는 아니다. 현재 운영 경계와 후속 target 활성화 조건은 `docs/architecture/production-operations-overview.md`를 따른다.
-
-## 대표 문제 해결 Evidence
-
-### Subscription 단위 실패 격리
-
-여러 Subscription을 하나의 transaction에서 처리할 때 하나의 실패가 batch 전체로 전파되는 문제를 분리했다. 각 Subscription을 독립 transaction 경계에서 처리하여 실패 구독만 rollback하고 이후 구독 처리를 계속할 수 있도록 검증했다.
-
-- Evidence: [PR #106](https://github.com/guseoh/pawcycle-commerce/pull/106)
-
-### Idempotency retention과 cleanup
-
-성공 결과 replay 안전성을 유지하면서 데이터가 무한 증가하지 않도록 완료 시각, 30일 retention, bounded cleanup을 적용하고 cleanup/replay 경쟁을 검증했다.
-
-- Evidence: [PR #108](https://github.com/guseoh/pawcycle-commerce/pull/108)
-
-### N+1 측정 후 개선
-
-최적화를 먼저 적용하지 않고 page size별 SQL query 수를 측정한 뒤 batch 조회를 적용하고 같은 조건에서 재검증했다.
-
-| API | Before 10 | Before 20 | Before 100 | After 10 | After 20 | After 100 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Plans | 32 | 52 | 212 | 14 | 14 | 14 |
-| Subscriptions | 51 | 91 | 411 | 15 | 15 | 19 |
-
-- [PR #102 - N+1 측정](https://github.com/guseoh/pawcycle-commerce/pull/102)
-- [PR #103 - Batch 조회 개선](https://github.com/guseoh/pawcycle-commerce/pull/103)
-
-측정값은 당시 Local Representative Fixture 기준이며 Production SLO나 현재 Production 성능으로 표현하지 않는다.
-
-## AI Lean Harness
-
-PawCycle의 AI 활용 목표는 코드 생성량이 아니라 **사람이 목표·범위·위험·검증을 통제할 수 있는가**에 있다.
-
-```text
-문제
-→ 최신 상태 확인
-→ 승인 입력
-→ 설계·범위
-→ Acceptance Criteria
-→ 검증·중단 조건
-→ Delta 추출
-→ 경량화
-→ Final Lightweight Delta Prompt
-→ 구현·Review·Evidence
-```
-
-저장소 작업은 위험에 따라 경량·일반·고위험으로 분류하고, 저장소 준비와 실제 Cloud/Production 실행을 분리한다. CI Green만으로 Production Verified를 선언하지 않는다.
-
-## 현재 Working Roadmap
-
-```text
-Product Completion
-→ Performance Re-baseline
-→ Measured Optimization
-→ Technology Decision
-→ Scale when justified
-→ Operations Evolution
-→ Failure / Recovery Validation
-→ Harness Evaluation
-→ Portfolio Evidence
-```
-
-OCI 배포 재구축은 별도의 Calendar/Operations constraint로 관리한다. 새 Production target을 활성화할 때도 기존 AWS 구조를 이름만 바꾸어 옮기지 않고, 현재 OCI 자원·비용·보안·복구 제약을 다시 확인한 뒤 필요한 계약만 구성한다.
-
-## 문서
-
-- 시스템 개요(현재 상태 문서 지도): `docs/architecture/system-overview.md`
-- 상태 전이: `docs/domain/state-machines.md` · 데이터 스키마: `docs/data/current-schema.md` · 제공 기능: `docs/product/current-scope.md`
-- 알려진 고위험 결함·검증 공백: `docs/architecture/known-risks.md` · ADR 실제 상태: `docs/adr/README.md`
-- 운영 현재 상태: `docs/architecture/production-operations-overview.md`
-- Runbook index: `docs/runbook/README.md`
-- 실행·검증 evidence: `docs/reports/**`
-- PR별 학습·변경 기록(2026-09 이전): [cs Vault `Project/pawCycle/PR학습노트`](https://github.com/guseoh/cs/tree/main/Project/pawCycle/PR%ED%95%99%EC%8A%B5%EB%85%B8%ED%8A%B8)
-- Architecture Decision Record: `docs/adr/**`
+![Java 25](https://img.shields.io/badge/Java%2025-24292F?style=flat-square&logo=openjdk&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-24292F?style=flat-square&logo=springboot&logoColor=6DB33F)
+![Next.js](https://img.shields.io/badge/Next.js-24292F?style=flat-square&logo=nextdotjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-24292F?style=flat-square&logo=typescript&logoColor=8AC0FF)
+![MySQL](https://img.shields.io/badge/MySQL-24292F?style=flat-square&logo=mysql&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-24292F?style=flat-square&logo=redis&logoColor=FF7470)
+![Docker](https://img.shields.io/badge/Docker-24292F?style=flat-square&logo=docker&logoColor=67BFFF)

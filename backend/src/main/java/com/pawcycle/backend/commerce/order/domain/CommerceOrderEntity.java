@@ -142,15 +142,25 @@ public class CommerceOrderEntity {
   }
 
   public void markPaid(LocalDateTime now) {
+    requireStatus("PAYMENT_PENDING", "PAID");
     status = "PAID";
     paidAt = now;
   }
 
   public void markPaymentFailed() {
+    requireStatus("PAYMENT_PENDING", "PAYMENT_FAILED");
     status = "PAYMENT_FAILED";
   }
 
   public void markExpired() {
+    requireStatus("PAYMENT_PENDING", "EXPIRED");
     status = "EXPIRED";
+  }
+
+  private void requireStatus(String expected, String target) {
+    if (!expected.equals(status)) {
+      throw new IllegalStateException(
+          "Cannot transition order status from " + status + " to " + target);
+    }
   }
 }

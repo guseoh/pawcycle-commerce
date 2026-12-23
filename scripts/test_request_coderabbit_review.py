@@ -76,10 +76,10 @@ def completed_summary(
     return {"user": {"login": user, "type": "Bot"}, "body": body}
 
 
-def pull_request_target_types(workflow: str) -> list[str]:
+def pull_request_types(workflow: str) -> list[str]:
     lines = workflow.splitlines()
     for index, line in enumerate(lines):
-        if line == "  pull_request_target:":
+        if line == "  pull_request:":
             for child in lines[index + 1 :]:
                 if child and not child.startswith("    "):
                     break
@@ -264,8 +264,8 @@ class CodeRabbitReviewRequestTest(unittest.TestCase):
 
     def test_workflow_uses_trusted_base_without_scheduled_retry(self) -> None:
         workflow = (ROOT / ".github" / "workflows" / "request-coderabbit-review.yml").read_text(encoding="utf-8")
-        self.assertIn("pull_request_target:", workflow)
-        self.assertIn("ready_for_review", pull_request_target_types(workflow))
+        self.assertIn("ready_for_review", pull_request_types(workflow))
+        self.assertIn("github.event.pull_request.head.repo.full_name == github.repository", workflow)
         self.assertIn("workflow_dispatch:", workflow)
         self.assertNotIn("schedule:", workflow)
         self.assertIn("issues: write", workflow)
@@ -273,6 +273,23 @@ class CodeRabbitReviewRequestTest(unittest.TestCase):
         self.assertIn("ref: main", workflow)
         self.assertIn("python scripts/request_coderabbit_review.py", workflow)
         self.assertNotIn("github.event.pull_request.head.sha", workflow)
+
+    def test_no_workflow_uses_blocked_pull_request_target(self) -> None:
+        # GitHub blocks this trigger by default in public repositories since 2026-12-02.
+        for path in sorted((ROOT / ".github" / "workflows").glob("*.y*ml")):
+            with self.subTest(workflow=path.name):
+                self.assertNotIn("pull_request_target", path.read_text(encoding="utf-8"))
+
+    def test_collaboration_notification_pull_request_boundary(self) -> None:
+        workflow = (ROOT / ".github" / "workflows" / "notify-collaboration.yml").read_text(encoding="utf-8")
+        self.assertEqual(
+            pull_request_types(workflow),
+            ["opened", "ready_for_review", "reopened", "closed", "review_requested", "synchronize"],
+        )
+        self.assertIn("ref: ${{ github.event.repository.default_branch }}", workflow)
+        self.assertIn("github.event.pull_request.head.repo.full_name == github.repository", workflow)
+        collector = (ROOT / ".github" / "scripts" / "collect-discord-context.py").read_text(encoding="utf-8")
+        self.assertIn('event_name == "pull_request"', collector)
 
 
 if __name__ == "__main__":

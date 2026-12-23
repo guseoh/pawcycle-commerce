@@ -208,19 +208,19 @@ class ImagePublishClassifierTest(unittest.TestCase):
             "scripts/test_release_workflows.py",
             ".agents/skills/platform-sre/SKILL.md",
             ".github/workflows/validate-conventions.yml",
-            "infra/oci-capacity-cron/worker.mjs",
-            "infra/oci-capacity-cron/worker.test.mjs",
-            "infra/oci-capacity-cron/wrangler.jsonc",
             "infra/performance/k6/test.js",
         ]
         for path in paths:
             with self.subTest(path=path):
                 self.assertFalse(CLASSIFIER.should_publish([path]))
 
-    def test_a1_monitor_code_never_publishes_or_deploys_images(self) -> None:
-        paths = ["infra/oci-capacity-cron/worker.mjs",
-                 "infra/oci-capacity-cron/worker.test.mjs",
+    def test_a1_monitor_removal_never_publishes_or_deploys_images(self) -> None:
+        paths = ["infra/oci-a1/pawcycle-a1.service",
+                 "infra/oci-a1/provisioner.example.json",
+                 "infra/oci-capacity-cron/worker.mjs",
                  "infra/oci-capacity-cron/wrangler.jsonc",
+                 ".github/scripts/oci_a1_capacity_monitor.py",
+                 ".github/workflows/oci-a1-capacity-watch.yml",
                  "docs/runbook/oci-a1-capacity-watch.md"]
         self.assertEqual({"publish": False, "deploy": False, "risks": []},
                          CLASSIFIER.classify(paths))

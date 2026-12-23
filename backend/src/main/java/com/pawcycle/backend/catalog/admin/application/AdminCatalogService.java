@@ -159,12 +159,12 @@ public class AdminCatalogService {
         productRepository.saveAndFlush(
             new Product(
                 category,
+                brandId,
                 request.name(),
                 request.shortDescription(),
                 request.description(),
                 request.petType(),
                 request.thumbnailUrl()));
-    product.updateBrandId(brandId);
     productListCacheInvalidator.invalidateAfterCommit();
     return productView(product);
   }

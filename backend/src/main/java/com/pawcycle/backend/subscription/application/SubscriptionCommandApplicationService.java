@@ -26,15 +26,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 class SubscriptionCommandApplicationService {
-  private static final List<String> HELD_SCHEDULE_MUTATIONS =
-      List.of(
-          "CHANGE_PLAN",
-          "CHANGE_DELIVERY_CYCLE",
-          "RESCHEDULE_NEXT",
-          "SKIP_NEXT",
-          "PAUSE",
-          "SET_NEXT_DELIVERY_ADDON");
-
   private final SubscriptionAggregatePersistence store;
   private final SubscriptionIdempotencyReservationPersistence reservations;
   private final SubscriptionSchedulePersistence schedules;
@@ -82,7 +73,7 @@ class SubscriptionCommandApplicationService {
     if (subscription.version() != expected)
       throw new SubscriptionFailure(
           SubscriptionFailure.Kind.PRECONDITION_FAILED, "SUBSCRIPTION_VERSION_MISMATCH", "Subscription version이 일치하지 않습니다.");
-    rejectHeldScheduleMutation(subscription, normalized);
+    rejectHeldScheduleMutation(subscription, commandType);
     switch (commandType) {
       case CHANGE_PLAN -> changePlan(memberId, subscription, request);
       case CHANGE_DELIVERY_CYCLE -> changeDeliveryCycle(subscription, request);
@@ -108,8 +99,8 @@ class SubscriptionCommandApplicationService {
   }
 
   private void rejectHeldScheduleMutation(
-      SubscriptionProjection subscription, String command) {
-    if (!HELD_SCHEDULE_MUTATIONS.contains(command)) return;
+      SubscriptionProjection subscription, SubscriptionCommandType commandType) {
+    if (!commandType.isBlockedWhenScheduleHeld()) return;
     boolean held =
         store
             .findNextDeliverySchedule(subscription.id())

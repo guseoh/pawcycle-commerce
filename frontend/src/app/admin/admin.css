@@ -62,3 +62,18 @@
 @media (max-width: 720px) { .admin-engagement-row { grid-template-columns: minmax(0, 1fr); } .admin-engagement-filter .form-field, .admin-engagement-filter .button-row { width: 100%; } }
 @media (max-width: 600px) { .admin-commerce-row { grid-template-columns: minmax(0, 1fr); } .admin-inline-form { align-items: stretch; } .admin-inline-form .button { width: 100%; } }
 @media (max-width: 480px) { .admin-fields { grid-template-columns: minmax(0, 1fr); } .admin-resource { padding: .8rem; } .admin-sections button { flex: 1 1 28%; } .admin-status-action .button { width: 100%; } }
+
+.admin-theme .confirmation-dialog { width:min(480px,100%); max-height:calc(100dvh - 32px); overflow:auto; background:#fff; border:1px solid #d5dfd9; border-radius:12px; padding:24px; box-shadow:0 16px 48px rgb(20 35 28 / 18%); }
+.admin-theme .confirmation-dialog::backdrop { background:rgb(20 35 28 / 40%); }
+.admin-theme .button-ghost { background:transparent; border-color:transparent; color:#1f332b; }
+.admin-theme .button-ghost:hover { background:#eaf1ed; }
+.admin-theme .admin-current-assignments { display:flex; flex-wrap:wrap; gap:8px; list-style:none; margin:8px 0; padding:0; }
+.admin-header-shell { background:#1f332b; color:#f4f7f5; border-bottom:1px solid #2e4a3f; }
+.admin-header-inner { width:min(1280px,calc(100% - 64px)); margin:0 auto; min-height:64px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px; padding:10px 0; }
+.admin-header-brand { display:inline-flex; align-items:center; gap:10px; color:#fff; font-weight:700; font-size:16px; text-decoration:none; }
+.admin-header-badge { padding:2px 8px; border-radius:999px; background:#2e4a3f; color:#c8e6d8; font-size:12px; font-weight:600; }
+.admin-header-nav { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.admin-header-nav a { display:inline-flex; align-items:center; min-height:40px; padding:6px 12px; border-radius:6px; color:#d7e5de; font-size:14px; font-weight:500; text-decoration:none; }
+.admin-header-nav a:hover { background:#2e4a3f; color:#fff; }
+.admin-header-nav a[aria-current="page"] { background:#f4f7f5; color:#1f332b; font-weight:700; }
+.admin-header-storefront { color:#c8e6d8; font-size:13px; text-decoration:underline; text-underline-offset:4px; }

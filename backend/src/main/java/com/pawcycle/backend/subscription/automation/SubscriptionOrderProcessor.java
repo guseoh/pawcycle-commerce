@@ -175,8 +175,7 @@ public class SubscriptionOrderProcessor {
       return ProcessingOutcome.NO_OP;
     }
 
-    long orderId =
-        createCommonOrder(subscription, schedule, effectiveSnapshot, shipping, items, addOns);
+    createCommonOrder(subscription, schedule, effectiveSnapshot, shipping, items, addOns);
     persistence.insertSubscriptionOrder(
         subscription.memberId(),
         candidate.subscriptionId(),
