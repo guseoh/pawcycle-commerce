@@ -49,13 +49,13 @@ class ProductComparisonServiceTests {
     for (long id : List.of(1L, 2L, 3L)) stubFacts(repository, id);
     when(repository.findSnapshot(org.mockito.ArgumentMatchers.anyLong())).thenCallRealMethod();
     when(repository.findSnapshots(org.mockito.ArgumentMatchers.anyList())).thenCallRealMethod();
-    when(ai.compare(anyList())).thenReturn("세 상품은 가격과 구성에서 차이가 있습니다.");
+    when(ai.compare(anyList())).thenReturn("세 상품은 가격과 구성에서 약간 차이가 있습니다.");
 
     ProductComparisonResponse response =
         new ProductComparisonService(repository, ai, new ExternalCallFailures(new SimpleMeterRegistry())).compare(List.of(1L, 2L, 3L));
 
     assertThat(response.aiStatus()).isEqualTo("AVAILABLE");
-    assertThat(response.aiSummary()).isEqualTo("세 상품은 가격과 구성에서 차이가 있습니다.");
+    assertThat(response.aiSummary()).isEqualTo("세 상품은 가격과 구성에서 약간 차이가 있습니다.");
     assertThat(response.products())
         .extracting(ProductComparisonFacts::productId)
         .containsExactly(1L, 2L, 3L);

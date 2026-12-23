@@ -2,6 +2,7 @@ package com.pawcycle.backend.catalog.engagement.application;
 
 import com.pawcycle.backend.common.external.ExternalCall;
 import com.pawcycle.backend.common.external.ExternalCallFailures;
+import com.pawcycle.backend.catalog.product.application.MedicalTermFilter;
 import com.pawcycle.backend.catalog.product.application.ProductNotFoundException;
 import com.pawcycle.backend.catalog.product.persistence.ProductRepository;
 import com.pawcycle.backend.catalog.engagement.persistence.ReviewSummaryQueryRepository;
@@ -15,18 +16,6 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class ReviewSummaryService {
-  private static final List<String> UNSAFE_TERMS =
-      List.of(
-          "질병",
-          "치료",
-          "약",
-          "처방",
-          "의학",
-          "medical",
-          "disease",
-          "treatment",
-          "medicine",
-          "prescription");
   private final ReviewSummaryQueryRepository queries;
   private final ProductRepository products;
   private final ReviewSummaryAiClient ai;
@@ -100,8 +89,7 @@ public class ReviewSummaryService {
         .noneMatch(
             codePoint -> Character.UnicodeScript.of(codePoint) == Character.UnicodeScript.HANGUL))
       return false;
-    String lower = text.toLowerCase(java.util.Locale.ROOT);
-    return UNSAFE_TERMS.stream().noneMatch(lower::contains);
+    return !MedicalTermFilter.containsMedicalTerm(text);
   }
 
   record ReviewRow(long id, int rating, String content, Timestamp updatedAt) {}

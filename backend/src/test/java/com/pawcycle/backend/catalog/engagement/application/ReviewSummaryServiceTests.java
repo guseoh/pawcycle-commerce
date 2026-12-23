@@ -78,7 +78,8 @@ class ReviewSummaryServiceTests {
 
   @Test
   void validAiResultIsStoredAndInvalidOrExceptionIsUnavailable() {
-    for (String aiOutput : List.of("상품의 만족도가 높습니다.", "<script>위험</script>")) {
+    for (String aiOutput :
+        List.of("상품의 만족도가 높습니다.", "약간 단단하지만 만족도가 높습니다.", "<script>위험</script>", "관절약보다 좋습니다.")) {
       ReviewSummaryQueryRepository queries = mock(ReviewSummaryQueryRepository.class);
       ProductRepository products = mock(ProductRepository.class);
       ReviewSummaryAiClient ai = mock(ReviewSummaryAiClient.class);
@@ -95,7 +96,7 @@ class ReviewSummaryServiceTests {
 
       ReviewSummaryResponse response = service.summary(1L);
 
-      if (aiOutput.startsWith("<")) {
+      if (aiOutput.startsWith("<") || aiOutput.startsWith("관절약")) {
         assertThat(response.status()).isEqualTo("UNAVAILABLE");
       } else {
         assertThat(response.status()).isEqualTo("AVAILABLE");

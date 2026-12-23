@@ -12,18 +12,6 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class ProductComparisonService {
-  private static final List<String> UNSAFE_TERMS =
-      List.of(
-          "질병",
-          "치료",
-          "약",
-          "처방",
-          "의학",
-          "medical",
-          "disease",
-          "treatment",
-          "medicine",
-          "prescription");
   private final ProductComparisonQueryRepository queries;
   private final ProductComparisonAiClient ai;
   private final ExternalCallFailures failures;
@@ -107,8 +95,7 @@ public class ProductComparisonService {
                 codePoint ->
                     Character.UnicodeScript.of(codePoint) == Character.UnicodeScript.HANGUL))
       return false;
-    String lower = text.toLowerCase(java.util.Locale.ROOT);
-    return UNSAFE_TERMS.stream().noneMatch(lower::contains);
+    return !MedicalTermFilter.containsMedicalTerm(text);
   }
 
 }
