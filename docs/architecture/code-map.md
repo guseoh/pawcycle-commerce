@@ -2,7 +2,7 @@
 
 이 문서는 **어떤 코드가 어디에 있고, 무엇이 무엇에 의존하는지**를 보여 준다. 기능을 고치기 전에 시작 위치를 찾고, 구조를 바꾸기 전에 영향 범위를 확인하는 용도다.
 
-- 확인 기준: `main` `cf50168f`에 8절의 완료 항목을 적용한 상태, 2026-12-27
+- 확인 기준: `main` `3a009e91`에 8절의 완료 항목을 적용한 상태, 2026-12-27
 - 측정 방법: Java·TypeScript 소스의 import와 정규화된 클래스 이름을 정적으로 분석했다. Querydsl `Q타입`은 원본 Entity로 바꿔 셌다. SQL 문자열 안의 테이블 참조는 의존 수에 넣지 않고 4절에 따로 적었다. 런타임 호출량이나 성능은 측정하지 않았다.
 - 책임과 규칙의 원본은 [시스템 개요](system-overview.md)와 [Backend Architecture V2](backend-architecture-v2.md)다. 이 문서와 코드가 다르면 코드가 맞다.
 - 1~7절은 현재 상태이고, **8절은 완료 항목을 빼면 승인 전 제안**이다.
@@ -13,7 +13,7 @@
 | --- | --- | --- |
 | `backend/src/main/java` | Spring Boot 애플리케이션 | Java 689개, 약 38,000줄 |
 | `backend/src/main/resources` | 설정, 카탈로그 import JSON, Flyway V1~V29 | 테이블 62개 |
-| `backend/src/test/java` | 단위·MySQL 통합·구조 테스트 | Java 269개, 약 47,000줄 |
+| `backend/src/test/java` | 단위·MySQL 통합·구조 테스트 | Java 270개, 약 47,000줄 |
 | `frontend/src/app` | Next.js 경로와 전역 CSS | `page.tsx` 30개, CSS 10개 |
 | `frontend/src/components` | 화면·공용 컴포넌트 | 하위 폴더는 `admin-catalog` 하나 |
 | `frontend/src/lib` | API 클라이언트, 인증, 화면 로직 | 하위 폴더는 `http` 하나 |
@@ -51,6 +51,7 @@
 - `persistence` 밖에서 Querydsl 사용
 - `common` → `member`
 - 일반 코드 → `maintenance`, `performance`, `migration`, `bootstrap` (이름을 지정한 5건만 예외)
+- `application`의 `@Service`를 `new`로 생성
 
 **막지 않는 것:** feature 사이의 의존 방향과 순환, `persistence` → `application`. 8절의 구조 문제는 대부분 여기서 나온다.
 
@@ -175,7 +176,8 @@ import에는 나타나지 않는 결합이다. **테이블 구조를 바꿀 때 
 | `AuthenticatedMemberPrincipal` | 27 |
 | `ApiErrorResponse` | 13 |
 | `AdminAuditService` | 12 |
-| `InventoryService`, `LegacyTimestampJdbcType`, `ExternalCallFailures`, `ScheduledJobRunner` | 각 10 |
+| `LegacyTimestampJdbcType`, `ExternalCallFailures`, `ScheduledJobRunner` | 각 10 |
+| `InventoryService` | 9 |
 
 ## 5. Frontend
 
@@ -247,6 +249,7 @@ admin/legacy-shell.css → globals.css → shopping.css → visual-closure.css �
 
 | # | 내용 | 결과 |
 | --- | --- | --- |
+| 1 | `OrderPaymentSettlementService`를 `new`로 만들던 세 곳을 Bean 주입으로 변경 | 선언한 `@Transactional(MANDATORY)`가 모든 호출에 적용된다. 처리 순서와 결과는 그대로다. `application`의 `@Service`를 `new`로 만들면 구조 테스트가 실패한다 |
 | 2 | 참조가 없던 관리자 헤더, `ProductListReader`와 전용 Snapshot 4개, 전용 Repository 조회 2개 제거 | 동작 변경 없음 |
 | 3 | 공용 JDBC 도구 2개를 `foundation.persistence`에서 `common.persistence`로 이동 | `foundation`이 순환에서 빠졌다 |
 | 4 | 쿠폰·멤버십 조회를 `MemberCouponQueryService`, `MembershipQueryService`로 분리 | `coupon`·`membership` 순환이 없어졌다 |
@@ -255,7 +258,6 @@ admin/legacy-shell.css → globals.css → shopping.css → visual-closure.css �
 
 | # | 후보 | 근거 | 효과 | 위험 |
 | --- | --- | --- | --- | --- |
-| 1 | `OrderPaymentSettlementService`를 Bean으로 주입 | 호출하는 세 곳이 모두 `new`로 만든다. Spring proxy를 거치지 않아 클래스에 선언한 `@Transactional(MANDATORY)`가 **적용되지 않는다**. 지금은 세 곳 모두 트랜잭션 안에서 부르므로 확인된 오동작은 없다 | 선언한 안전장치가 실제로 동작 | 중간. 결제 경로라 결제 회귀 테스트 필요 |
 | 5 | 구독 배송지 변경을 `subscription`으로 이동 | 경로도 `/api/subscriptions/{id}/shipping-address`다. 반대 방향은 이미 이벤트로 분리돼 있다 | `member.address`가 순환에서 빠짐 | 낮음~중간. 오류 응답 형식 보존 필요 |
 
 ### 그다음
@@ -274,7 +276,7 @@ admin/legacy-shell.css → globals.css → shopping.css → visual-closure.css �
 
 | 대상 | 이유 |
 | --- | --- |
-| 결제 완료 처리 전체 통합 | [BACKEND-505 T3](../reports/BACKEND-505/T3-payment.md)에서 기각했다. 경로마다 처리 순서와 부수 효과가 다르다. 1번은 이미 공유하는 부분의 연결 방식만 바꾼다 |
+| 결제 완료 처리 전체 통합 | [BACKEND-505 T3](../reports/BACKEND-505/T3-payment.md)에서 기각했다. 경로마다 처리 순서와 부수 효과가 다르다. 1번은 이미 공유하던 부분의 연결 방식만 바꿨다 |
 | 구독 명령 처리기를 명령별 클래스로 분리, `SubscriptionAggregatePersistence` 교체 | [BACKEND-505 T5](../reports/BACKEND-505/T5-evaluation.md)에서 보류했다. 그 뒤 달라진 근거가 없다 |
 | 영속성 Adapter 21개의 병합·분할 | [Backend Architecture V2](backend-architecture-v2.md) R2-06에서 유지로 결정했다 |
 | `billing` ↔ `payment` 순환 | 대사가 정기결제 실패 처리를 부르고, 정기결제가 대사를 부른다. 끊으려면 책임을 다시 나눠야 하므로 6번 이후에 판단한다 |

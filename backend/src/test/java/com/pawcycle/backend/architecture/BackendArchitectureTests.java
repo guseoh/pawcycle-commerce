@@ -66,6 +66,24 @@ class BackendArchitectureTests {
   }
 
   @Test
+  void applicationServicesMustBeInjectedNotConstructed() {
+    // A service built with `new` has no Spring proxy, so its declared @Transactional is ignored.
+    JavaClasses classes = new ClassFileImporter().importPath(Path.of("build/classes/java/main"));
+    Set<String> constructed = new TreeSet<>();
+    for (JavaClass origin : classes) {
+      for (var call : origin.getConstructorCallsFromSelf()) {
+        JavaClass target = call.getTargetOwner();
+        if (inLayer(target.getName(), "application")
+            && target.isAnnotatedWith("org.springframework.stereotype.Service")
+            && !origin.isAssignableTo(target.getName())) {
+          constructed.add(origin.getName() + " -> " + target.getName());
+        }
+      }
+    }
+    assertThat(constructed).as("Inject application @Service beans so their proxies apply").isEmpty();
+  }
+
+  @Test
   void directRuntimeJdbcOwnersRemainWithinTheT12Remainder() {
     JavaClasses classes = new ClassFileImporter().importPath(Path.of("build/classes/java/main"));
     Set<String> owners = new TreeSet<>();

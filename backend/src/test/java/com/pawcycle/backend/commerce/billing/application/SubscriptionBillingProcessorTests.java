@@ -10,6 +10,7 @@ import com.pawcycle.backend.commerce.delivery.application.DeliveryService;
 import com.pawcycle.backend.commerce.inventory.application.InventoryService;
 import com.pawcycle.backend.commerce.membership.application.MembershipReevaluationService;
 import com.pawcycle.backend.commerce.notification.application.NotificationService;
+import com.pawcycle.backend.commerce.payment.application.OrderPaymentSettlementService;
 import com.pawcycle.backend.commerce.payment.application.PaymentReconciliationService;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -48,10 +49,12 @@ class SubscriptionBillingProcessorTests {
             mock(TossBillingAdapter.class),
             mock(SubscriptionBillingService.class),
             mock(PaymentReconciliationService.class),
-            mock(DeliveryService.class),
+            new OrderPaymentSettlementService(
+                mock(InventoryService.class),
+                mock(DeliveryService.class),
+                membership,
+                mock(NotificationService.class)),
             mock(NotificationService.class),
-            membership,
-            mock(InventoryService.class),
             java.time.Clock.systemUTC(),
             new ExternalCallFailures(new SimpleMeterRegistry()));
 
@@ -76,10 +79,8 @@ class SubscriptionBillingProcessorTests {
             provider,
             retries,
             reconciliation,
-            mock(DeliveryService.class),
+            mock(OrderPaymentSettlementService.class),
             mock(NotificationService.class),
-            mock(MembershipReevaluationService.class),
-            mock(InventoryService.class),
             java.time.Clock.systemUTC(),
             new ExternalCallFailures(new SimpleMeterRegistry()));
 
@@ -111,10 +112,8 @@ class SubscriptionBillingProcessorTests {
             provider,
             retries,
             mock(PaymentReconciliationService.class),
-            mock(DeliveryService.class),
+            mock(OrderPaymentSettlementService.class),
             mock(NotificationService.class),
-            mock(MembershipReevaluationService.class),
-            mock(InventoryService.class),
             java.time.Clock.systemUTC(),
             new ExternalCallFailures(new SimpleMeterRegistry()));
 

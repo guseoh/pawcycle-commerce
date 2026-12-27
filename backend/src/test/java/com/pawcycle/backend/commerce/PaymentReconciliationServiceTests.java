@@ -5,10 +5,9 @@ import com.pawcycle.backend.common.external.ExternalCallFailures;
 import com.pawcycle.backend.commerce.audit.application.AdminAuditService;
 import com.pawcycle.backend.commerce.billing.application.SubscriptionBillingService;
 import com.pawcycle.backend.commerce.billing.application.TossBillingAdapter;
-import com.pawcycle.backend.commerce.delivery.application.DeliveryService;
 import com.pawcycle.backend.commerce.inventory.application.InventoryService;
-import com.pawcycle.backend.commerce.membership.application.MembershipReevaluationService;
 import com.pawcycle.backend.commerce.notification.application.NotificationService;
+import com.pawcycle.backend.commerce.payment.application.OrderPaymentSettlementService;
 import com.pawcycle.backend.commerce.payment.application.PaymentReconciliationService;
 import com.pawcycle.backend.commerce.payment.application.TossPaymentAdapter;
 
@@ -54,12 +53,11 @@ class PaymentReconciliationServiceTests {
             manager,
             mock(TossPaymentAdapter.class),
             billing,
+            mock(OrderPaymentSettlementService.class),
             mock(NotificationService.class),
-            mock(MembershipReevaluationService.class),
             mock(InventoryService.class),
             mock(AdminAuditService.class),
             failures,
-            mock(DeliveryService.class),
             java.time.Clock.systemUTC(),
             new ExternalCallFailures(new SimpleMeterRegistry()));
 

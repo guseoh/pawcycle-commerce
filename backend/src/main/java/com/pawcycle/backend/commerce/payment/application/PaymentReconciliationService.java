@@ -7,9 +7,7 @@ import com.pawcycle.backend.commerce.audit.application.AdminAuditService;
 import com.pawcycle.backend.commerce.billing.application.SubscriptionBillingService;
 import com.pawcycle.backend.commerce.billing.application.TossBillingAdapter;
 import com.pawcycle.backend.commerce.common.error.CommerceException;
-import com.pawcycle.backend.commerce.delivery.application.DeliveryService;
 import com.pawcycle.backend.commerce.inventory.application.InventoryService;
-import com.pawcycle.backend.commerce.membership.application.MembershipReevaluationService;
 import com.pawcycle.backend.commerce.notification.application.NotificationService;
 import com.pawcycle.backend.commerce.payment.application.TossPaymentAdapter;
 
@@ -27,12 +25,11 @@ public class PaymentReconciliationService {
   private final TransactionTemplate transaction;
   private final TossPaymentAdapter paymentProvider;
   private final TossBillingAdapter billingProvider;
+  private final OrderPaymentSettlementService settlement;
   private final NotificationService notifications;
-  private final MembershipReevaluationService membershipReevaluation;
   private final InventoryService inventory;
   private final AdminAuditService audits;
   private final SubscriptionBillingService billingFailures;
-  private final DeliveryService deliveries;
   private final Clock clock;
   private final ExternalCallFailures failures;
 
@@ -41,24 +38,22 @@ public class PaymentReconciliationService {
       org.springframework.transaction.PlatformTransactionManager transactionManager,
       TossPaymentAdapter paymentProvider,
       TossBillingAdapter billingProvider,
+      OrderPaymentSettlementService settlement,
       NotificationService notifications,
-      MembershipReevaluationService membershipReevaluation,
       InventoryService inventory,
       AdminAuditService audits,
       SubscriptionBillingService billingFailures,
-      DeliveryService deliveries,
       Clock clock,
       ExternalCallFailures failures) {
     this.payments = payments;
     this.transaction = new TransactionTemplate(transactionManager);
     this.paymentProvider = paymentProvider;
     this.billingProvider = billingProvider;
+    this.settlement = settlement;
     this.notifications = notifications;
-    this.membershipReevaluation = membershipReevaluation;
     this.inventory = inventory;
     this.audits = audits;
     this.billingFailures = billingFailures;
-    this.deliveries = deliveries;
     this.clock = clock;
     this.failures = failures;
   }
@@ -158,8 +153,6 @@ public class PaymentReconciliationService {
     if (!billingProcessing && !"UNKNOWN".equals(payment.status())) return false;
     if ("SUCCEEDED".equals(observed.status())) {
       Timestamp paidAt = Timestamp.from(clock.instant());
-      OrderPaymentSettlementService settlement =
-          new OrderPaymentSettlementService(inventory, deliveries, membershipReevaluation, notifications);
       settlement.deductInventory(
           payments.findOrderItems(payment.orderId()).stream()
               .map(item -> new OrderPaymentSettlementService.SettledItem(item.skuId(), item.quantity()))
