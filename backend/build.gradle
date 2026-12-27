@@ -58,6 +58,9 @@ tasks.named('test') {
 	// Cached Spring contexts retain their Hikari pools until eviction or JVM shutdown.
 	// Bound test-only retention so distinct integration fixtures fit the MySQL service cap.
 	systemProperty 'spring.test.context.cache.maxSize', '8'
+	// Match CI and production (UTC) instead of the developer machine's time zone.
+	systemProperty 'user.timezone',
+		providers.systemProperty('pawcycle.test.timezone').getOrElse('UTC')
 	// Re-run the endpoint index check whenever the committed index changes.
 	inputs.file(rootProject.file('../docs/api/current-endpoints.md'))
 		.withPropertyName('apiEndpointIndex')

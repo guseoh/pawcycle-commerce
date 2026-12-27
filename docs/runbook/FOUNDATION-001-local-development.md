@@ -58,6 +58,8 @@ cd backend
 cd ..
 ```
 
+테스트 JVM은 PC 시간대와 관계없이 CI와 같은 UTC로 실행된다. 다른 시간대로 확인하려면 `-Dpawcycle.test.timezone=Asia/Seoul`을 붙인다.
+
 현재 Backend는 Spring Boot 애플리케이션 기본 진입점과 context load 테스트만 포함한다. Controller, Service, Repository, Entity, DTO, SecurityConfig, Flyway migration은 아직 만들지 않았다.
 
 ## Frontend 검증
