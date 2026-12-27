@@ -108,6 +108,27 @@ class ProductDiscoveryPageFirstIntegrationTests {
   }
 
   @Test
+  void unfilteredCalculatedSortsMatchTheFilteredOrderAndEveryProjection() {
+    jdbc.update("UPDATE products SET display_status='DRAFT' WHERE brand_id<>?", brandId);
+    long tiedId = product("tied");
+    sku(tiedId, "tied", 10, null, false, "ACTIVE", 1);
+    review(tiedId, 5, true);
+
+    for (ProductSort sort : List.of(
+        ProductSort.PRICE_ASC, ProductSort.PRICE_DESC, ProductSort.RATING, ProductSort.REVIEW_COUNT)) {
+      for (int page = 0; page <= 3; page++) {
+        assertThat(repository.read(null, null, null, page, 2, sort)).isEqualTo(read(sort, page, 2));
+      }
+    }
+    assertPage(repository.read(null, null, null, 0, 6, ProductSort.PRICE_ASC),
+        0, 6, 6, ratedId, tiedId, newestId, mixedId, unavailableId, emptyId);
+    assertPage(repository.read(null, null, null, 0, 6, ProductSort.RATING),
+        0, 6, 6, tiedId, ratedId, newestId, mixedId, unavailableId, emptyId);
+    assertPage(repository.read(null, null, null, 0, 6, ProductSort.REVIEW_COUNT),
+        0, 6, 6, newestId, mixedId, tiedId, ratedId, unavailableId, emptyId);
+  }
+
+  @Test
   void newestFirstPageUsesDescendingProductIdsAndPreservesTotals() {
     assertPage(read(ProductSort.NEWEST, 0, 2), 0, 2, 5, newestId, ratedId);
   }
