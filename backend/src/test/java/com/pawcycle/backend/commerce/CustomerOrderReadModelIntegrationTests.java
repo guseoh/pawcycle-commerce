@@ -247,9 +247,12 @@ class CustomerOrderReadModelIntegrationTests {
     var stats = emf.unwrap(org.hibernate.SessionFactory.class).getStatistics();
     stats.clear(); var expected = frozen.list(); long listSql = stats.getPrepareStatementCount();
     stats.clear(); var list = admin.list(); assertThat(stats.getPrepareStatementCount()).isEqualTo(listSql).isEqualTo(1);
+    assertThat(stats.getEntityLoadCount()).isZero();
     assertThat(list.stream().filter(v -> v.orderId() == oldest || v.orderId() == newest).map(v -> v.orderId()).toList()).containsExactly(newest, oldest);
     stats.clear(); var expectedDetail = frozen.get(newest); long detailSql = stats.getPrepareStatementCount();
     stats.clear(); var detail = admin.get(newest); assertThat(stats.getPrepareStatementCount()).isEqualTo(detailSql).isEqualTo(1);
+    // The list projects columns while the detail maps the entity; both must yield the same view.
+    assertThat(list.stream().filter(v -> v.orderId() == newest).toList()).containsExactly(detail);
     assertThat(TransactionSynchronizationManager.hasResource(emf)).isFalse(); stats.clear();
     var dto = com.pawcycle.backend.commerce.order.api.AdminOrderResponse.from(detail);
     assertThat(json.writeValueAsString(dto)).isEqualTo(json.writeValueAsString(expectedDetail));

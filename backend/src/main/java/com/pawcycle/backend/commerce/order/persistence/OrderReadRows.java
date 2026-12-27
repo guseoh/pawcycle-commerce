@@ -27,6 +27,17 @@ final class OrderReadRows {
     }
   }
 
+  record AdminSummary(
+      long orderId, String orderNumber, long memberId, String status, BigDecimal paymentAmount,
+      LocalDateTime createdAt) {
+    // The admin contract exposes createdAt as the UTC instant, unlike the customer views above.
+    OrderReadModel.AdminOrderView toView() {
+      return new OrderReadModel.AdminOrderView(
+          orderId, orderNumber, memberId, status, paymentAmount,
+          Timestamp.from(createdAt.toInstant(ZoneOffset.UTC)));
+    }
+  }
+
   record Header(
       long orderId, String orderNumber, String source, String status, BigDecimal originalAmount,
       BigDecimal discountAmount, BigDecimal shippingFee, BigDecimal paymentAmount,
