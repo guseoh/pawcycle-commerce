@@ -59,5 +59,6 @@ PawCycle Commerce는 반려동물 용품을 일반 구매하거나 정기배송�
 | 제공 기능과 제외 범위 | [docs/product/current-scope.md](../product/current-scope.md) |
 | 알려진 고위험 결함·검증 공백 | [docs/architecture/known-risks.md](known-risks.md) |
 | ADR별 실제 상태 | [docs/adr/README.md](../adr/README.md) |
+| 코드 위치, 모듈 의존 관계, 리팩토링 후보 | [docs/architecture/code-map.md](code-map.md) |
 | 패키지 구조와 영속성 경계 | [docs/architecture/backend-architecture-v2.md](backend-architecture-v2.md) |
 | 운영 배치와 검증 한계 | [docs/architecture/production-operations-overview.md](production-operations-overview.md) |
