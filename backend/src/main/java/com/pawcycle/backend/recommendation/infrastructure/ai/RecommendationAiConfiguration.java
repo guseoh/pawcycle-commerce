@@ -58,7 +58,7 @@ class RecommendationAiConfiguration {
   @Bean
   @ConditionalOnMissingBean(RecommendationAiClient.class)
   RecommendationAiClient disabledRecommendationAiClient() {
-    return (candidates, categories) -> List.of();
+    return new DisabledRecommendationAiClient();
   }
 
   private String userPrompt(List<RecommendationCandidate> candidates, List<String> categories) {
@@ -83,4 +83,16 @@ class RecommendationAiConfiguration {
         + "\n반환 형식: recommendations 배열의 productId와 reason만 반환하세요.";
   }
 
+  private static final class DisabledRecommendationAiClient implements RecommendationAiClient {
+    @Override
+    public List<AiRecommendation> recommend(
+        List<RecommendationCandidate> candidates, List<String> preferredCategorySlugs) {
+      return List.of();
+    }
+
+    @Override
+    public boolean disabled() {
+      return true;
+    }
+  }
 }

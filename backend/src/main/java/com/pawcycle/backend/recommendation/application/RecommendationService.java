@@ -22,6 +22,8 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class RecommendationService {
@@ -46,28 +48,36 @@ public class RecommendationService {
   private final RecommendationMetricsRecorder metrics;
   private final Clock clock;
   private final ExternalCallFailures failures;
+  private final TransactionTemplate reads;
 
   RecommendationService(
       RecommendationQueryAdapter repository,
       RecommendationAiClient aiClient,
       RecommendationMetricsRecorder metrics,
       Clock clock,
-      ExternalCallFailures failures) {
+      ExternalCallFailures failures,
+      PlatformTransactionManager transactionManager) {
     this.repository = repository;
     this.aiClient = aiClient;
     this.metrics = metrics;
     this.clock = clock;
     this.failures = failures;
+    this.reads = new TransactionTemplate(transactionManager);
+    this.reads.setReadOnly(true);
   }
 
+  /**
+   * The reads before the provider call share one short transaction, hence one connection. The call
+   * itself stays outside of any transaction (ARCH-015), so this method must not be transactional.
+   */
   public RecommendationView recommend(long memberId, long petId) {
-    String petType = repository.findOwnedPetType(memberId, petId);
-    if (petType == null) throw new RecommendationPetNotFoundException();
-    List<String> preferences = preferences(memberId, petId);
-    Set<Long> excluded = safeSet(repository.activeSubscriptionProductIds(memberId, petId));
-    MemberSignalsView signals = new MemberSignalsView(repository.memberSignals(memberId, petId));
+    RecommendationInputs inputs = reads.execute(status -> readInputs(memberId, petId));
+    if (inputs == null) throw new RecommendationPetNotFoundException();
+    List<String> preferences = inputs.preferences();
+    Set<Long> excluded = inputs.excluded();
+    MemberSignalsView signals = inputs.signals();
     List<RecommendationCandidate> initialCandidates =
-        sortedCandidates(petType, preferences, excluded, signals);
+        sortedCandidates(inputs.candidates(), excluded, signals);
     if (initialCandidates.isEmpty())
       return new RecommendationView(UUID.randomUUID().toString(), List.of());
     boolean exploration = initialCandidates.size() > RESULT_LIMIT;
@@ -87,9 +97,14 @@ public class RecommendationService {
       providerFallback = true;
     }
 
-    // Re-read every Catalog boundary after the optional provider call.
+    // Re-read every Catalog boundary after a provider call; without one nothing can have gone stale.
     List<RecommendationCandidate> latestCandidates =
-        sortedCandidates(petType, preferences, excluded, signals);
+        aiClient.disabled()
+            ? initialCandidates
+            : sortedCandidates(
+                reads.execute(status -> repository.findPurchasableCandidates(inputs.petType())),
+                excluded,
+                signals);
     if (latestCandidates.isEmpty()) {
       metrics.fallback();
       return new RecommendationView(UUID.randomUUID().toString(), List.of());
@@ -120,9 +135,20 @@ public class RecommendationService {
     return new RecommendationView(UUID.randomUUID().toString(), result);
   }
 
+  /** Returns null when the pet does not belong to the member. */
+  private RecommendationInputs readInputs(long memberId, long petId) {
+    String petType = repository.findOwnedPetType(memberId, petId);
+    if (petType == null) return null;
+    return new RecommendationInputs(
+        petType,
+        preferences(memberId, petId),
+        safeSet(repository.activeSubscriptionProductIds(memberId, petId)),
+        new MemberSignalsView(repository.memberSignals(memberId, petId)),
+        repository.findPurchasableCandidates(petType));
+  }
+
   private List<RecommendationCandidate> sortedCandidates(
-      String petType, List<String> preferences, Set<Long> excluded, MemberSignalsView signals) {
-    List<RecommendationCandidate> candidates = repository.findPurchasableCandidates(petType);
+      List<RecommendationCandidate> candidates, Set<Long> excluded, MemberSignalsView signals) {
     if (candidates == null) candidates = List.of();
     return candidates.stream()
         .filter(candidate -> !excluded.contains(candidate.productId()))
@@ -356,6 +382,13 @@ public class RecommendationService {
   private Set<Long> safeSet(Set<Long> values) {
     return values == null ? Set.of() : values;
   }
+
+  private record RecommendationInputs(
+      String petType,
+      List<String> preferences,
+      Set<Long> excluded,
+      MemberSignalsView signals,
+      List<RecommendationCandidate> candidates) {}
 
   private static final class MemberSignalsView {
     private final RecommendationMemberSignals value;

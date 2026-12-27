@@ -12,6 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -22,6 +23,7 @@ import java.util.stream.LongStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.transaction.PlatformTransactionManager;
 
 class RecommendationServiceTests {
   private RecommendationQueryAdapter repository;
@@ -35,7 +37,7 @@ class RecommendationServiceTests {
     ai = mock(RecommendationAiClient.class);
     meters = new SimpleMeterRegistry();
     service =
-        new RecommendationService(repository, ai, RecommendationMetricsFixture.create(meters), Clock.systemUTC(), new ExternalCallFailures(new SimpleMeterRegistry()));
+        new RecommendationService(repository, ai, RecommendationMetricsFixture.create(meters), Clock.systemUTC(), new ExternalCallFailures(new SimpleMeterRegistry()), mock(PlatformTransactionManager.class));
   }
 
   @Test
@@ -234,6 +236,25 @@ class RecommendationServiceTests {
             meters
                 .get("pawcycle.recommendation.ai.outcomes")
                 .tag("result", "success")
+                .counter()
+                .count())
+        .isEqualTo(1);
+  }
+
+  @Test
+  void disabledProviderReadsCandidatesOnceAndStillCountsAsFallback() {
+    when(repository.findOwnedPetType(10L, 1L)).thenReturn("DOG");
+    when(repository.findPurchasableCandidates("DOG")).thenReturn(List.of(candidate(1L, "사료", "food")));
+    when(ai.disabled()).thenReturn(true);
+
+    RecommendationView response = service.recommend(10L, 1L);
+
+    assertThat(response.products()).extracting(ItemView::productId).containsExactly(1L);
+    verify(repository, times(1)).findPurchasableCandidates("DOG");
+    assertThat(
+            meters
+                .get("pawcycle.recommendation.ai.outcomes")
+                .tag("result", "fallback")
                 .counter()
                 .count())
         .isEqualTo(1);
