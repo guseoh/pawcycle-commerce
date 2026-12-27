@@ -4,10 +4,7 @@ import com.pawcycle.backend.common.logging.BusinessEvent;
 import com.pawcycle.backend.common.external.ExternalCall;
 import com.pawcycle.backend.common.external.ExternalCallFailures;
 import com.pawcycle.backend.commerce.common.error.CommerceException;
-import com.pawcycle.backend.commerce.delivery.application.DeliveryService;
 import com.pawcycle.backend.commerce.inventory.application.InventoryService;
-import com.pawcycle.backend.commerce.membership.application.MembershipReevaluationService;
-import com.pawcycle.backend.commerce.notification.application.NotificationService;
 import com.pawcycle.backend.commerce.payment.application.TossPaymentAdapter;
 import com.pawcycle.backend.commerce.payment.persistence.PaymentPersistenceAdapter;
 import java.math.BigDecimal;
@@ -19,28 +16,22 @@ public class PaymentApplicationService {
   private final PaymentPersistenceAdapter payments;
   private final TransactionTemplate transaction;
   private final TossPaymentAdapter tossPaymentAdapter;
-  private final DeliveryService deliveryService;
-  private final NotificationService notificationService;
+  private final OrderPaymentSettlementService settlement;
   private final InventoryService inventoryService;
-  private final MembershipReevaluationService membershipReevaluation;
   private final ExternalCallFailures failures;
 
   public PaymentApplicationService(
       PaymentPersistenceAdapter payments,
       org.springframework.transaction.PlatformTransactionManager transactionManager,
       TossPaymentAdapter tossPaymentAdapter,
-      DeliveryService deliveryService,
-      NotificationService notificationService,
+      OrderPaymentSettlementService settlement,
       InventoryService inventoryService,
-      MembershipReevaluationService membershipReevaluation,
       ExternalCallFailures failures) {
     this.payments = payments;
     this.transaction = new TransactionTemplate(transactionManager);
     this.tossPaymentAdapter = tossPaymentAdapter;
-    this.deliveryService = deliveryService;
-    this.notificationService = notificationService;
+    this.settlement = settlement;
     this.inventoryService = inventoryService;
-    this.membershipReevaluation = membershipReevaluation;
     this.failures = failures;
   }
 
@@ -125,9 +116,6 @@ public class PaymentApplicationService {
    * from the request recorded here (PAYMENT-MEMBERSHIP-001).
    */
   void applyNormalSuccess(long paymentId, long orderId, String paymentKey) {
-    OrderPaymentSettlementService settlement =
-        new OrderPaymentSettlementService(
-            inventoryService, deliveryService, membershipReevaluation, notificationService);
     settlement.deductInventory(
         payments.findOrderItems(orderId).stream()
             .map(item -> new OrderPaymentSettlementService.SettledItem(item.skuId(), item.quantity()))

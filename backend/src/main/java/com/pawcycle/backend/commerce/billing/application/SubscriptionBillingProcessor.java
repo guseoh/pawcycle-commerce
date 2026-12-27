@@ -6,9 +6,6 @@ import com.pawcycle.backend.common.external.ExternalCallFailures;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.pawcycle.backend.commerce.common.error.CommerceException;
-import com.pawcycle.backend.commerce.delivery.application.DeliveryService;
-import com.pawcycle.backend.commerce.inventory.application.InventoryService;
-import com.pawcycle.backend.commerce.membership.application.MembershipReevaluationService;
 import com.pawcycle.backend.commerce.notification.application.NotificationService;
 import com.pawcycle.backend.commerce.payment.application.OrderPaymentSettlementService;
 import com.pawcycle.backend.commerce.payment.application.PaymentReconciliationService;
@@ -28,10 +25,8 @@ public class SubscriptionBillingProcessor {
   private final TossBillingAdapter provider;
   private final SubscriptionBillingService retries;
   private final PaymentReconciliationService reconciliation;
-  private final DeliveryService deliveries;
+  private final OrderPaymentSettlementService settlement;
   private final NotificationService notifications;
-  private final MembershipReevaluationService membershipReevaluation;
-  private final InventoryService inventory;
   private final Clock clock;
   private final ExternalCallFailures failures;
 
@@ -41,10 +36,8 @@ public class SubscriptionBillingProcessor {
       TossBillingAdapter provider,
       SubscriptionBillingService retries,
       PaymentReconciliationService reconciliation,
-      DeliveryService deliveries,
+      OrderPaymentSettlementService settlement,
       NotificationService notifications,
-      MembershipReevaluationService membershipReevaluation,
-      InventoryService inventory,
       Clock clock,
       ExternalCallFailures failures) {
     this.persistence = persistence;
@@ -52,10 +45,8 @@ public class SubscriptionBillingProcessor {
     this.provider = provider;
     this.retries = retries;
     this.reconciliation = reconciliation;
-    this.deliveries = deliveries;
+    this.settlement = settlement;
     this.notifications = notifications;
-    this.membershipReevaluation = membershipReevaluation;
-    this.inventory = inventory;
     this.clock = clock;
     this.failures = failures;
   }
@@ -139,8 +130,6 @@ public class SubscriptionBillingProcessor {
           var payment = persistence.lockProcessingPayment(paymentId);
           if (payment == null) return;
           long orderId = payment.orderId();
-          OrderPaymentSettlementService settlement =
-              new OrderPaymentSettlementService(inventory, deliveries, membershipReevaluation, notifications);
           settlement.deductInventory(
               persistence.findOrderedItems(orderId).stream()
                   .map(item -> new OrderPaymentSettlementService.SettledItem(item.skuId(), item.quantity()))
