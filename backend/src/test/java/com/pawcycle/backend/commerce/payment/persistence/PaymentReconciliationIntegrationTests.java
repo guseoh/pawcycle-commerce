@@ -25,6 +25,8 @@ import com.pawcycle.backend.commerce.order.application.OrderApplicationService;
 import com.pawcycle.backend.support.SecondaryReadFixtures;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -61,10 +63,21 @@ class PaymentReconciliationIntegrationTests {
   @MockitoBean private TossPaymentAdapter provider;
   @MockitoBean private TossBillingAdapter billingProvider;
   @MockitoSpyBean private NotificationService notifications;
+  private final List<Long> committedSubscriptions = new ArrayList<>();
 
   @AfterEach
   void reconciliationNeverConfirmsNormalPayment() {
     verify(provider, never()).confirm(anyString(), anyString(), any());
+  }
+
+  /** Legacy migration preflight scans every subscription, so committed fixtures must not outlive a test. */
+  @AfterEach
+  void removeCommittedSubscriptions() {
+    for (long subscription : committedSubscriptions) {
+      jdbc.update("DELETE FROM subscription_order_context WHERE subscription_id=?", subscription);
+      jdbc.update("DELETE FROM subscription_schedules WHERE subscription_id=?", subscription);
+      jdbc.update("DELETE FROM subscriptions WHERE id=?", subscription);
+    }
   }
 
   @Test
@@ -198,6 +211,7 @@ class PaymentReconciliationIntegrationTests {
       jdbc.update("INSERT INTO subscription_schedules(subscription_id,scheduled_date,status) VALUES (?,'2026-09-18','SCHEDULED')", subscription);
       long schedule = jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
       jdbc.update("INSERT INTO subscription_order_context(order_id,subscription_id,schedule_id,scheduled_date) VALUES (?,?,?,'2026-09-18')", f.order(), subscription, schedule);
+      committedSubscriptions.add(subscription);
       jdbc.update("INSERT INTO billing_payment_methods(member_id,provider,customer_key,billing_key,status,created_at) VALUES (?,'TOSS',?,?,'ACTIVE',?)", f.member(), "fixture-" + f.member(), "fixture-" + f.member(), SecondaryReadFixtures.stamp());
     });
     return f;
