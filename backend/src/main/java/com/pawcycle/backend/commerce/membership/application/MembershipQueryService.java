@@ -1,27 +1,16 @@
 package com.pawcycle.backend.commerce.membership.application;
 
-import com.pawcycle.backend.commerce.coupon.persistence.CouponPersistenceAdapter;
-import com.pawcycle.backend.commerce.coupon.model.MemberCouponView;
-import com.pawcycle.backend.commerce.membership.persistence.MembershipQueryRepository;
 import com.pawcycle.backend.commerce.membership.model.MembershipView;
-import java.util.List;
+import com.pawcycle.backend.commerce.membership.persistence.MembershipQueryRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-public class MemberBenefitApplicationService {
-  private final CouponPersistenceAdapter coupons;
+public class MembershipQueryService {
   private final MembershipQueryRepository membership;
 
-  public MemberBenefitApplicationService(
-      CouponPersistenceAdapter coupons, MembershipQueryRepository membership) {
-    this.coupons = coupons;
+  public MembershipQueryService(MembershipQueryRepository membership) {
     this.membership = membership;
-  }
-
-  @Transactional(readOnly = true)
-  public List<MemberCouponView> coupons(long memberId) {
-    return List.copyOf(coupons.findForMember(memberId));
   }
 
   @Transactional(readOnly = true)

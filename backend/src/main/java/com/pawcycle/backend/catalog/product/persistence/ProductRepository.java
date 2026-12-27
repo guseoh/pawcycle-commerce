@@ -29,17 +29,6 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
       SELECT p
       FROM Product p
       JOIN FETCH p.category c
-      WHERE p.status = com.pawcycle.backend.catalog.product.domain.ProductStatus.PUBLIC
-        AND c.active = true
-      ORDER BY p.id ASC
-      """)
-  List<Product> findAllPublicOrderById();
-
-  @Query(
-      """
-      SELECT p
-      FROM Product p
-      JOIN FETCH p.category c
       WHERE p.id = :productId
         AND p.status = com.pawcycle.backend.catalog.product.domain.ProductStatus.PUBLIC
         AND c.active = true

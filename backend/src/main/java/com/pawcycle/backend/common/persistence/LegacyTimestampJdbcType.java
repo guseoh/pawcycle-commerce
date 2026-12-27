@@ -1,4 +1,4 @@
-package com.pawcycle.backend.foundation.persistence;
+package com.pawcycle.backend.common.persistence;
 
 import java.sql.CallableStatement;
 import java.sql.PreparedStatement;

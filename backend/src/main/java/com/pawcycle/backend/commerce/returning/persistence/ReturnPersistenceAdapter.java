@@ -160,7 +160,7 @@ public class ReturnPersistenceAdapter {
   }
 
   private static final BasicTypeImpl<Timestamp> LEGACY_TIMESTAMP_TYPE =
-      new BasicTypeImpl<>(JdbcTimestampJavaType.INSTANCE, com.pawcycle.backend.foundation.persistence.LegacyTimestampJdbcType.INSTANCE);
+      new BasicTypeImpl<>(JdbcTimestampJavaType.INSTANCE, com.pawcycle.backend.common.persistence.LegacyTimestampJdbcType.INSTANCE);
 
   private static BasicTypeImpl<Timestamp> timestampType() {
     return LEGACY_TIMESTAMP_TYPE;

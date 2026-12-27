@@ -15,12 +15,13 @@ import com.pawcycle.backend.commerce.coupon.api.CouponResponse;
 import com.pawcycle.backend.commerce.coupon.api.MemberCouponResponse;
 import com.pawcycle.backend.commerce.coupon.application.CouponAdminApplicationService;
 import com.pawcycle.backend.commerce.coupon.application.CouponCreateCommand;
+import com.pawcycle.backend.commerce.coupon.application.MemberCouponQueryService;
 import com.pawcycle.backend.commerce.membership.api.MembershipGradeRequest;
 import com.pawcycle.backend.commerce.membership.api.MembershipGradeResponse;
 import com.pawcycle.backend.commerce.membership.api.MembershipResponse;
-import com.pawcycle.backend.commerce.membership.application.MemberBenefitApplicationService;
 import com.pawcycle.backend.commerce.membership.application.MembershipAdminApplicationService;
 import com.pawcycle.backend.commerce.membership.application.MembershipGradeCreateCommand;
+import com.pawcycle.backend.commerce.membership.application.MembershipQueryService;
 import com.pawcycle.backend.commerce.membership.model.MembershipGradeView;
 import com.pawcycle.backend.member.application.AuthenticatedMemberPrincipal;
 import com.pawcycle.backend.member.domain.MemberRole;
@@ -62,7 +63,8 @@ class MemberBenefitResponseMaterializationIntegrationTests {
   private static final LocalDateTime UNTIL = LocalDateTime.parse("2027-10-18T04:05:06.999999");
   @Autowired CouponAdminApplicationService coupons;
   @Autowired MembershipAdminApplicationService grades;
-  @Autowired MemberBenefitApplicationService benefits;
+  @Autowired MemberCouponQueryService memberCoupons;
+  @Autowired MembershipQueryService memberships;
   @Autowired JdbcTemplate jdbc;
   @Autowired EntityManager entities;
   @Autowired EntityManagerFactory emf;
@@ -111,11 +113,11 @@ class MemberBenefitResponseMaterializationIntegrationTests {
     var couponViews = coupons.list();
     assertThat(stats.getPrepareStatementCount()).isEqualTo(1);
     stats.clear();
-    var memberViews = benefits.coupons(member);
+    var memberViews = memberCoupons.coupons(member);
     assertThat(stats.getPrepareStatementCount()).isEqualTo(1);
     assertThat(memberViews).extracting(v -> v.couponId()).containsExactly(secondCoupon, firstCoupon);
-    assertThat(benefits.coupons(other)).extracting(v -> v.couponId()).containsExactly(firstCoupon);
-    assertThat(benefits.coupons(empty)).isEmpty();
+    assertThat(memberCoupons.coupons(other)).extracting(v -> v.couponId()).containsExactly(firstCoupon);
+    assertThat(memberCoupons.coupons(empty)).isEmpty();
     assertThatThrownBy(() -> memberViews.clear()).isInstanceOf(UnsupportedOperationException.class);
     stats.clear();
     var gradeViews = grades.listGrades();
@@ -125,13 +127,13 @@ class MemberBenefitResponseMaterializationIntegrationTests {
         .extracting(MembershipGradeView::gradeId).containsExactly(firstGrade, secondGrade);
     assertThatThrownBy(() -> gradeViews.clear()).isInstanceOf(UnsupportedOperationException.class);
     stats.clear();
-    var membership = benefits.membership(member);
+    var membership = memberships.membership(member);
     assertThat(stats.getPrepareStatementCount()).isEqualTo(1);
     var frozenMembership = legacy().findForMember(member);
     assertThat(membership).isEqualTo(frozenMembership);
     assertThat(membership.evaluatedAt().getNanos()).isEqualTo(123456000);
     stats.clear();
-    var fallback = benefits.membership(empty);
+    var fallback = memberships.membership(empty);
     assertThat(stats.getPrepareStatementCount()).isEqualTo(2);
     assertThat(fallback.code()).isEqualTo("BASIC");
     assertThat(fallback.evaluatedAt()).isNull();
@@ -160,7 +162,7 @@ class MemberBenefitResponseMaterializationIntegrationTests {
   @Test
   void allFourHttpReadsKeepFrozenWireBodiesMemberScopeAuthorizationAndCsrf() throws Exception {
     String expectedCoupons = json.writeValueAsString(coupons.list().stream().map(FrozenMemberBenefitResponses::coupon).toList());
-    String expectedMember = json.writeValueAsString(benefits.coupons(member).stream().map(FrozenMemberBenefitResponses::memberCoupon).toList());
+    String expectedMember = json.writeValueAsString(memberCoupons.coupons(member).stream().map(FrozenMemberBenefitResponses::memberCoupon).toList());
     String expectedGrade = json.writeValueAsString(legacy().findGrades().stream().map(FrozenMemberBenefitResponses::grade).toList());
     String expectedMembership = json.writeValueAsString(FrozenMemberBenefitResponses.membership(legacy().findForMember(member)));
     assertThat(body("/api/admin/coupons", admin, true)).isEqualTo(expectedCoupons);

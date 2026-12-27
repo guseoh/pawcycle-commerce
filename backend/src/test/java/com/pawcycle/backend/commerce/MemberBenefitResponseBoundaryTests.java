@@ -161,14 +161,15 @@ class MemberBenefitResponseBoundaryTests {
     var item = new MemberCouponView(3, 2, null, null, null, "AVAILABLE", FROM, UNTIL);
     source.add(item); source.add(item);
     when(coupons.findForMember(7)).thenReturn(source);
-    var benefits = new MemberBenefitApplicationService(coupons, queries);
-    var result = benefits.coupons(7);
+    var memberCoupons = new MemberCouponQueryService(coupons);
+    var memberships = new MembershipQueryService(queries);
+    var result = memberCoupons.coupons(7);
     source.clear();
     assertThat(result).containsExactly(item, item);
     assertThatThrownBy(() -> result.clear()).isInstanceOf(UnsupportedOperationException.class);
     var basic = new MembershipView("BASIC", "Basic", BigDecimal.ZERO, null);
     when(queries.findForMember(7)).thenReturn(basic);
-    assertThat(benefits.membership(7)).isSameAs(basic);
+    assertThat(memberships.membership(7)).isSameAs(basic);
     var grade = new MembershipGradeView(9, "VIP", "name", BigDecimal.ONE, 3, true, null);
     var grades = new ArrayList<>(List.of(grade, grade));
     when(queries.findGrades()).thenReturn(grades);
@@ -177,6 +178,6 @@ class MemberBenefitResponseBoundaryTests {
     assertThat(actual).containsExactly(grade, grade);
     assertThatThrownBy(() -> actual.clear()).isInstanceOf(UnsupportedOperationException.class);
     when(coupons.findForMember(8)).thenReturn(List.of());
-    assertThat(benefits.coupons(8)).isEmpty();
+    assertThat(memberCoupons.coupons(8)).isEmpty();
   }
 }

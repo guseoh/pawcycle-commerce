@@ -1,4 +1,4 @@
-package com.pawcycle.backend.foundation.persistence;
+package com.pawcycle.backend.common.persistence;
 
 import java.sql.SQLException;
 import org.springframework.dao.DuplicateKeyException;
