@@ -149,7 +149,7 @@ flowchart LR
 
 ### 다른 모듈의 테이블을 직접 읽거나 쓰는 곳
 
-import에는 나타나지 않는 결합이다. **테이블 구조를 바꿀 때 먼저 확인한다.**
+import에는 나타나지 않는 결합이다. **테이블 구조를 바꿀 때 먼저 확인한다.** 주요 코드만 적었으므로 테이블 이름과 Entity 이름으로 한 번 더 검색한다.
 
 | 코드 | 접근하는 다른 모듈의 테이블 |
 | --- | --- |
@@ -161,6 +161,8 @@ import에는 나타나지 않는 결합이다. **테이블 구조를 바꿀 때 
 | `CancellationPersistenceAdapter`, `ReturnPersistenceAdapter`, `RefundPersistenceAdapter` | 주문, 배송, 결제와 서로의 테이블 |
 | `BillingPersistenceAdapter`, `NotificationPersistenceAdapter` | 구독 회차 |
 | `SubscriptionOrderPersistence`, `SubscriptionBilling*Persistence` | 주문, 결제, 재고, 결제수단, 알림 |
+| `RepeatCommerceQueryRepository` | 주문, 결제, 상품, SKU |
+| `SubscriptionAggregateWritePersistence`, `SubscriptionDeliveryReminderPersistence` | 알림 (삭제) |
 | `OperationsQueryRepository` | 주문, 결제, 배송, 환불, 반품, 구독 |
 
 테이블 전체 목록은 [현재 스키마](../data/current-schema.md)에 있다.
@@ -217,7 +219,7 @@ admin/legacy-shell.css → globals.css → shopping.css → visual-closure.css �
 | `validate-conventions.yml` | 필수 검증. 변경 경로를 분류해 backend·frontend·production·harness를 실행 |
 | `validate-pr-metadata.yml` | PR 본문이 수정됐을 때 형식 검증 |
 | `isolated-catalog-validation.yml` | 격리 카탈로그 측정 도구 계약 검증 |
-| `publish-production-images.yml` | `main` 병합 시 GHCR 이미지 생성 |
+| `publish-production-images.yml` | `main` 병합 시 변경 경로에 따라 GHCR 이미지 생성. 한쪽만 바뀌면 그 이미지만 만들고, 문서·테스트만 바뀌면 만들지 않는다. 공통 빌드 파일이나 미분류 경로가 바뀌거나 수동으로 실행하면 둘 다 만든다 |
 | `production-release-readiness.yml` | 지정한 SHA의 이미지 준비 확인 |
 | `notify-collaboration.yml`, `request-coderabbit-review.yml` | Discord 알림, 리뷰 안내 |
 

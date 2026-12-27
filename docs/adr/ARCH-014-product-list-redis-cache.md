@@ -19,7 +19,7 @@ Phase 9에서 `/api/products`는 CPU 증가에 따라 처리량이 개선됐지�
 ## 결정(Decision)
 
 - `GET /api/products` 응답만 Redis에 cache한다. detail, session과 다른 도메인은 대상이 아니다.
-- MySQL이 authoritative source다. pageable 공개 목록은 DB-native filter/sort/pagination reader를 직접 실행하며 Redis 전체 목록 cache를 우회한다. 기존 `ProductListReader`와 `pawcycle:catalog:product-list:v2`는 no-argument legacy 호환성 검증에만 남기고, hit는 해당 legacy reader를 실행하지 않는다. (2026-12-27 갱신: 호출하는 코드가 없어진 `ProductListReader`는 제거했다.)
+- MySQL이 authoritative source다. pageable 공개 목록은 DB-native filter/sort/pagination reader를 직접 실행하며 Redis 전체 목록 cache를 우회한다. no-argument 조회도 같은 `ProductDiscoveryReader`를 쓴다. `ProductListReader`는 호출하는 코드가 없어 2026-12-27에 제거했다. `pawcycle:catalog:product-list:v2`를 읽고 채우는 운영 경로는 없으며, 무효화와 cache 단위 테스트만 남아 있다.
 - data key는 namespace와 format version을 포함한 `pawcycle:catalog:product-list:v2`이고 value는 Java native serialization이 아닌 기존 `ProductListView`의 명시적 JSON이다.
 - concurrent invalidation을 식별하는 generation key `pawcycle:catalog:product-list:v2:generation`을 별도로 둔다. miss가 DB를 읽기 전에 generation을 캡처하고, Redis Lua script는 그 generation이 그대로일 때만 data key를 저장한다.
 - Product, SKU와 Category create/update가 성공하면 현재 transaction의 `afterCommit`에서 Redis Lua script가 generation 증가와 data key 삭제를 하나의 원자 연산으로 수행한다. rollback에서는 실행하지 않는다.
@@ -56,7 +56,7 @@ Phase 9에서 `/api/products`는 CPU 증가에 따라 처리량이 개선됐지�
 
 ## 검증(Validation)
 
-단위 테스트로 legacy reader의 miss/hit, reader 우회, generation 기반 stale refill 방지, Redis 장애 fallback과 metric을 검증한다. Spring transaction manager와 `@Transactional` proxy를 사용하는 통합 테스트로 Product/SKU mutation의 commit 이후 invalidation과 rollback 시 미실행을 검증한다. pageable 공개 API는 DB-native 계약을 따르고, legacy/no-argument reader에 한해 기존 non-empty 2-query miss 계약을 유지한다. local-only harness는 CPU2.0 고정 envelope와 Redis health/resource, warm-up hit 증가를 fail-close한 뒤 한 번의 After 결과를 수집하도록 준비한다. 이 ADR 작업에서는 workload를 실행하지 않는다.
+단위 테스트로 테스트용 loader를 넣은 cache의 miss/hit, loader 우회, generation 기반 stale refill 방지, Redis 장애 fallback과 metric을 검증한다. Spring transaction manager와 `@Transactional` proxy를 사용하는 통합 테스트로 Product/SKU mutation의 commit 이후 invalidation과 rollback 시 미실행을 검증한다. 공개 API는 DB-native 계약을 따른다. 기존 non-empty 2-query miss 계약은 `ProductListReader`와 함께 없어졌다. local-only harness는 CPU2.0 고정 envelope와 Redis health/resource, warm-up hit 증가를 fail-close한 뒤 한 번의 After 결과를 수집하도록 준비한다. 이 ADR 작업에서는 workload를 실행하지 않는다.
 
 ## 사용자 승인(User Approval)
 
