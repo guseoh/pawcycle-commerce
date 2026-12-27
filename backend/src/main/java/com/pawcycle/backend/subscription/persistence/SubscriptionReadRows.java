@@ -167,7 +167,7 @@ final class SubscriptionReadRows {
     @Id Long id;
     @Column(name = "subscription_id") long subscriptionId;
     @Column(name = "command_type") String commandType;
-    @JdbcType(com.pawcycle.backend.foundation.persistence.LegacyTimestampJdbcType.class)
+    @JdbcType(com.pawcycle.backend.common.persistence.LegacyTimestampJdbcType.class)
     @Column(name = "occurred_at") Timestamp occurredAt;
     protected CommandHistory() {}
   }

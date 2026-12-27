@@ -68,9 +68,9 @@ Category는 V13 이후 Product의 필수 DB 관계다.
 
 상세 SKU에는 `availableQuantity`와 Backend가 계산한 `purchasable`이 포함된다. 이 값은 재고 표시와 구매 가능 상태의 authoritative source이며 Frontend가 수량을 추정하지 않는다.
 
-응답은 DB-native filter/sort/pagination 결과다. `products` 전체를 JVM에 materialize하거나 요청별로 필터링하지 않는다. `purchasable`은 공개 Product의 ACTIVE SKU와 DB inventory를 기준으로 Backend가 계산하며 Frontend가 재구성하지 않는다. pageable 공개 목록은 기존 전체 목록 Redis cache를 사용하지 않는다. Redis key `pawcycle:catalog:product-list:v2`는 legacy/no-argument reader 호환성 검증용으로만 유지하며 filter별 key는 만들지 않는다.
+응답은 DB-native filter/sort/pagination 결과다. `products` 전체를 JVM에 materialize하거나 요청별로 필터링하지 않는다. `purchasable`은 공개 Product의 ACTIVE SKU와 DB inventory를 기준으로 Backend가 계산하며 Frontend가 재구성하지 않는다. pageable 공개 목록은 기존 전체 목록 Redis cache를 사용하지 않는다. Redis key `pawcycle:catalog:product-list:v2`를 읽는 운영 경로는 없고 무효화와 cache 단위 테스트만 남아 있으며, filter별 key는 만들지 않는다.
 
-목록 응답은 `items`, `page`, `size`, `totalElements`, `totalPages`를 포함한다. 기존 no-argument legacy reader/cache caller에는 내부 `products()` 호환 accessor를 유지하지만 pageable HTTP 응답의 권위 필드는 `items`다.
+목록 응답은 `items`, `page`, `size`, `totalElements`, `totalPages`를 포함한다. 내부 `products()` 호환 accessor는 유지하지만 pageable HTTP 응답의 권위 필드는 `items`다.
 
 V24 이후 각 목록 item에는 `brand`, `representativePrice`, 선택적 `compareAtPrice`·`discountRate`, `averageRating`, `reviewCount`가 additive하게 포함된다. 상세에는 Brand, gallery images, option groups와 SKU별 `selectedOptions`가 추가된다. 공개 목록과 상세는 Brand가 active인 Product만 노출한다.
 

@@ -23,9 +23,6 @@ public interface SkuRepository extends JpaRepository<Sku, Long> {
   List<Sku> findAllByProductIdAndStatusOrderByDisplayOrderAscIdAsc(
       Long productId, SkuStatus status);
 
-  List<Sku> findAllByProductIdInAndStatusOrderByProductIdAscDisplayOrderAscIdAsc(
-      Collection<Long> productIds, SkuStatus status);
-
   Optional<Sku> findByIdAndProductId(Long id, Long productId);
 
   boolean existsBySkuCode(String skuCode);

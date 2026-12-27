@@ -11,7 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.pawcycle.backend.commerce.membership.application.MembershipGradeCreateCommand;
 import com.pawcycle.backend.commerce.membership.api.MembershipGradeResponse;
 import com.pawcycle.backend.commerce.membership.api.MembershipResponse;
-import com.pawcycle.backend.commerce.membership.application.MemberBenefitApplicationService;
+import com.pawcycle.backend.commerce.membership.application.MembershipQueryService;
 import com.pawcycle.backend.commerce.membership.application.MembershipAdminApplicationService;
 import com.pawcycle.backend.member.application.AuthenticatedMemberPrincipal;
 import com.pawcycle.backend.support.SecondaryReadFixtures;
@@ -43,7 +43,7 @@ class MembershipReadModelIntegrationTests {
   @Autowired private JdbcTemplate jdbc;
   @Autowired private EntityManager entities;
   @Autowired private MembershipQueryRepository queries;
-  @Autowired private MemberBenefitApplicationService benefits;
+  @Autowired private MembershipQueryService memberships;
   @Autowired private MembershipAdminApplicationService admin;
   @Autowired private Clock clock;
   @Autowired private ObjectMapper json;
@@ -122,7 +122,7 @@ class MembershipReadModelIntegrationTests {
   private void assertApi(long member) throws Exception {
     MembershipView view = legacy.findForMember(member);
     var expected = new MembershipResponse(view.code(), view.name(), view.evaluatedPurchaseAmount(), view.evaluatedAt());
-    assertThat(MembershipResponse.from(benefits.membership(member))).isEqualTo(expected);
+    assertThat(MembershipResponse.from(memberships.membership(member))).isEqualTo(expected);
     String response = http.perform(get("/api/membership").with(principal(member))).andExpect(status().isOk())
         .andReturn().getResponse().getContentAsString();
     assertThat(json.readTree(response)).isEqualTo(json.readTree(json.writeValueAsString(expected)));

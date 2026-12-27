@@ -9,7 +9,7 @@ import com.pawcycle.backend.catalog.engagement.persistence.ProductEngagementPers
 import com.pawcycle.backend.catalog.product.persistence.ProductRepository;
 import com.pawcycle.backend.commerce.audit.application.AdminAuditService;
 import com.pawcycle.backend.commerce.notification.application.NotificationService;
-import com.pawcycle.backend.foundation.persistence.PersistenceExceptionClassifier;
+import com.pawcycle.backend.common.persistence.PersistenceExceptionClassifier;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
