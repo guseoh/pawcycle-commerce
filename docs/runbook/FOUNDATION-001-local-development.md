@@ -60,6 +60,8 @@ cd ..
 
 테스트 JVM은 PC 시간대와 관계없이 CI와 같은 UTC로 실행된다. 다른 시간대로 확인하려면 `-Dpawcycle.test.timezone=Asia/Seoul`을 붙인다.
 
+앱도 `main()`에서 기본 시간대를 UTC로 고정한다. 이전에 한국 시간대 PC에서 컨테이너 없이 실행해 만든 로컬 DB에는 어긋난 시각이 남아 있을 수 있으므로 DB를 새로 만든다.
+
 현재 Backend는 Spring Boot 애플리케이션 기본 진입점과 context load 테스트만 포함한다. Controller, Service, Repository, Entity, DTO, SecurityConfig, Flyway migration은 아직 만들지 않았다.
 
 ## Frontend 검증

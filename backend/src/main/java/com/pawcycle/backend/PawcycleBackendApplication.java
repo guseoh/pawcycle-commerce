@@ -3,6 +3,7 @@ package com.pawcycle.backend;
 import com.pawcycle.backend.catalog.maintenance.ProductionDemoCatalogImportCommand;
 import com.pawcycle.backend.member.maintenance.ProductionAuthSmokeMemberBootstrap;
 import java.util.Map;
+import java.util.TimeZone;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.session.data.redis.autoconfigure.SessionDataRedisAutoConfiguration;
@@ -18,6 +19,8 @@ public class PawcycleBackendApplication {
       "PAWCYCLE_MAINTENANCE_CONFIRM_PROCESSING_PAYMENT_FAILURE_ENABLED";
 
   public static void main(String[] args) {
+    // DATETIME columns hold UTC, but JDBC binding goes through the JVM default zone.
+    TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
     int catalogImportExitCode = ProductionDemoCatalogImportCommand.runIfRequested(args);
     if (catalogImportExitCode != ProductionDemoCatalogImportCommand.NOT_REQUESTED) {
       if (catalogImportExitCode != 0) {
