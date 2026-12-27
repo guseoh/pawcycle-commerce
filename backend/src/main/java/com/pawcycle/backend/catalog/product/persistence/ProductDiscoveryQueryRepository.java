@@ -117,10 +117,10 @@ public class ProductDiscoveryQueryRepository {
     int offset = Math.multiplyExact(page, size);
     List<QueryParameter> parameters = new ArrayList<>();
     String where = whereClause(q, petType, category, subcategory, brand, facets, minPrice, maxPrice, subscribable, purchasable, parameters);
-    boolean pageFirst = sort == ProductSort.NEWEST || sort == ProductSort.RECOMMENDED;
+    boolean idOrdered = sort == ProductSort.NEWEST || sort == ProductSort.RECOMMENDED;
+    boolean unfiltered = parameters.isEmpty() && subscribable == null && purchasable == null;
     // Bound filters may benefit from selective indexes; constrain only the unfiltered page.
-    boolean orderedPageFirst =
-        pageFirst && parameters.isEmpty() && subscribable == null && purchasable == null;
+    boolean orderedPageFirst = idOrdered && unfiltered;
     String countSql =
         orderedPageFirst
             ? "SELECT /*+ NO_BNL(c, b) */ COUNT(*) FROM products p FORCE INDEX(PRIMARY) JOIN categories c ON c.id=p.category_id JOIN brands b ON b.id=p.brand_id"
@@ -144,18 +144,19 @@ public class ProductDiscoveryQueryRepository {
           case REVIEW_COUNT -> " ORDER BY review_count DESC, p.id DESC";
           case NEWEST, RECOMMENDED -> " ORDER BY p.id DESC";
         };
+    // Every sort picks its page of products first; the full projection then runs for that page only.
     // LIMIT prevents MySQL from merging this derived table into the outer aggregation.
+    SortKey sortKey = idOrdered ? SortKey.NONE : sortKey(sort, unfiltered);
     String productSource =
-        pageFirst
-            ? (orderedPageFirst
-                    ? "(SELECT /*+ JOIN_PREFIX(p) NO_BNL(c, b) */ p.* FROM products p FORCE INDEX(PRIMARY) "
-                    : "(SELECT p.* FROM products p ")
-                + "JOIN categories c ON c.id=p.category_id JOIN brands b ON b.id=p.brand_id "
-                + "LEFT JOIN categories parent ON parent.id=c.parent_id"
-                + where
-                + order
-                + " LIMIT :limit OFFSET :offset) p"
-            : "products p";
+        (orderedPageFirst
+                ? "(SELECT /*+ JOIN_PREFIX(p) NO_BNL(c, b) */ p.* FROM products p FORCE INDEX(PRIMARY) "
+                : "(SELECT p.*" + sortKey.column() + " FROM products p ")
+            + "JOIN categories c ON c.id=p.category_id JOIN brands b ON b.id=p.brand_id "
+            + "LEFT JOIN categories parent ON parent.id=c.parent_id"
+            + sortKey.join()
+            + where
+            + order
+            + " LIMIT :limit OFFSET :offset) p";
     String sql =
         """
         SELECT p.id product_id,p.name,p.pet_type,p.short_description,
@@ -179,10 +180,8 @@ public class ProductDiscoveryQueryRepository {
         LEFT JOIN product_images main_image ON main_image.product_id=p.id AND main_image.image_type='MAIN'
         LEFT JOIN skus s ON s.product_id=p.id LEFT JOIN inventories i ON i.sku_id=s.id
         """
-            + (pageFirst ? "" : where)
             + " GROUP BY p.id,p.name,p.pet_type,p.short_description,p.thumbnail_url,main_image.image_url,c.id,c.name,c.slug,b.id,b.name,b.slug,b.logo_url"
-            + order
-            + (pageFirst ? "" : " LIMIT :limit OFFSET :offset");
+            + order;
     parameters.add(new QueryParameter("limit", size));
     parameters.add(new QueryParameter("offset", offset));
     Query listQuery = bind(entityManager.createNativeQuery(sql, Tuple.class), parameters);
@@ -201,6 +200,49 @@ public class ProductDiscoveryQueryRepository {
       stopDiagnosticTimer(mappingSample, DiscoveryPhase.ROW_MAPPING);
     }
     return new ProductListView(items, page, size, total.longValue());
+  }
+
+  /**
+   * The one value a calculated sort orders by. Without filters every product needs it, so it is
+   * aggregated once per table; with filters it is looked up only for the products that match.
+   */
+  private static SortKey sortKey(ProductSort sort, boolean unfiltered) {
+    String alias;
+    String table;
+    String aggregate;
+    String condition;
+    switch (sort) {
+      case PRICE_ASC, PRICE_DESC -> {
+        alias = "representative_price";
+        table = "skus";
+        aggregate = "MIN(k.price)";
+        condition = "k.status='ACTIVE'";
+      }
+      case RATING -> {
+        alias = "average_rating";
+        table = "reviews";
+        aggregate = "AVG(k.rating)";
+        condition = "k.visible=true";
+      }
+      case REVIEW_COUNT -> {
+        alias = "review_count";
+        table = "reviews";
+        aggregate = "COUNT(*)";
+        condition = "k.visible=true";
+      }
+      default -> throw new IllegalArgumentException("Not a calculated sort: " + sort);
+    }
+    if (!unfiltered) {
+      return new SortKey(
+          ",(SELECT " + aggregate + " FROM " + table + " k WHERE k.product_id=p.id AND " + condition + ") " + alias,
+          "");
+    }
+    // A product without reviews has no group: its count is 0, while its price and rating stay NULL.
+    String value = sort == ProductSort.REVIEW_COUNT ? "COALESCE(sort_key.value,0)" : "sort_key.value";
+    return new SortKey(
+        "," + value + " " + alias,
+        " LEFT JOIN (SELECT k.product_id," + aggregate + " value FROM " + table + " k WHERE " + condition
+            + " GROUP BY k.product_id) sort_key ON sort_key.product_id=p.id");
   }
 
   private Timer.Sample startDiagnosticTimer() {
@@ -468,6 +510,10 @@ public class ProductDiscoveryQueryRepository {
   private static BigDecimal decimalValue(Tuple row, String alias) {
     Number number = (Number) value(row, alias);
     return number == null ? null : number instanceof BigDecimal decimal ? decimal : new BigDecimal(number.toString());
+  }
+
+  private record SortKey(String column, String join) {
+    private static final SortKey NONE = new SortKey("", "");
   }
 
   private record QueryParameter(String name, Object value) {}

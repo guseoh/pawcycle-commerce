@@ -117,6 +117,26 @@ class RecommendationResponseMaterializationIntegrationTests {
     verify(ai, times(1)).recommend(anyList(), anyList());
   }
 
+  @Test
+  void personalizedReadsShareAConnectionPerPhaseAndNoneIsHeldDuringTheProviderCall() {
+    var statistics = emf.unwrap(SessionFactory.class).getStatistics();
+    when(ai.recommend(anyList(), anyList())).thenAnswer(call -> {
+      assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+      assertThat(TransactionSynchronizationManager.hasResource(emf)).isFalse();
+      return List.of();
+    });
+    statistics.clear();
+    var called = personalized.recommend(memberId, petId);
+    assertThat(statistics.getConnectCount()).isEqualTo(2);
+
+    when(ai.disabled()).thenReturn(true);
+    statistics.clear();
+    var disabled = personalized.recommend(memberId, petId);
+    assertThat(statistics.getConnectCount()).isEqualTo(1);
+
+    assertThat(disabled.products()).isNotEmpty().isEqualTo(called.products());
+  }
+
   private long product(String suffix) {
     jdbc.update("INSERT INTO products(brand_id,category_id,name,short_description,pet_type,display_status) VALUES (?, ?, ?, 'fixture', 'DOG','PUBLIC')", brandId, categoryId, "recommendation-boundary-" + suffix);
     long id = lastId();

@@ -65,7 +65,8 @@ public class RecommendationQueryAdapter {
   public List<RecommendationCandidate> findPurchasableCandidates(String petType) {
     List<RecommendationCandidate> base = portable.findPurchasableCandidates(petType);
     if (base.isEmpty()) return base;
-    Map<Long, Long> popular = popularScores(petType);
+    // Scores are looked up by candidate, and candidates already match petType: no need to filter them again.
+    Map<Long, Long> popular = popularScores(null);
     return base.stream()
         .map(
             candidate ->
