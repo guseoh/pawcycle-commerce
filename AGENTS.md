@@ -119,7 +119,7 @@ CodeRabbit, Codex Review와 독립 검토는 결함 발견을 돕는 보조 수�
 
 `<!-- pawcycle-ai-handoff: review-ready -->` marker는 독립 검토를 시작할 수 있다는 신호이며 merge-ready나 승인을 뜻하지 않는다. `.github/workflows/request-coderabbit-review.yml`은 CodeRabbit 명령을 GitHub Actions bot으로 대신 실행하지 않고, native auto-review 대상이 아닌 저장소의 Ready PR에 최신 HEAD review가 없으면 **HEAD당 한 번의 manual-review handoff reminder**만 남긴다. native auto-review 대상 여부는 저장소 stargazer 수가 `scripts/request_coderabbit_review.py`의 `NATIVE_AUTO_REVIEW_STAR_THRESHOLD`(현재 10) 이상인지로 판정한다.
 
-외부 리뷰 요청은 사용자 명시 위임과 사용자 인증 경로로 최신 HEAD당 한 번만 허용한다. 자체 검토는 독립 검토로 계산하지 않는다. 필수 증거나 예외 근거가 없으면 미충족으로 보고하며 임의로 면제하지 않는다. 최신 HEAD의 P0·P1은 해결·반증 또는 사용자 명시 수용 전까지 병합을 차단한다. 상세 절차는 [Lean Harness §12](docs/runbook/lean-harness.md)와 pr-readiness-review를 따른다.
+`@codex review`도 `@coderabbitai review`와 같은 경계를 적용한다. 사용자가 명시적으로 위임한 경우에만 구현 에이전트(예: Codex)를 포함한 에이전트가 연결된 user-authenticated GitHub 경로로 최신 HEAD를 재확인한 뒤 HEAD당 한 번 요청한다. repository automation(GitHub Actions bot)은 이 명령을 대신 발행하지 않는다. 자체 검토는 독립 검토로 계산하지 않는다. 필수 증거나 예외 근거가 없으면 미충족으로 보고하며 임의로 면제하지 않는다. 최신 HEAD의 P0·P1은 해결·반증 또는 사용자 명시 수용 전까지 병합 blocker로 다룬다. 상세 절차는 [Lean Harness §12](docs/runbook/lean-harness.md)와 pr-readiness-review를 따른다.
 
 ## Review guidelines
 
