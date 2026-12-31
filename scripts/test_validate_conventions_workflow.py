@@ -79,6 +79,25 @@ class ChangeClassifierTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assert_groups([path], backend=True, frontend=True)
 
+    def test_catalog_application_contracts(self) -> None:
+        root = "backend/src/main/java/com/pawcycle/backend/"
+        for dto in (
+            "discovery/application/CatalogDiscoveryResponse",
+            "discovery/application/CatalogCategoryFacetsResponse",
+            "engagement/application/ReviewSummaryResponse",
+            "product/application/ProductComparisonResponse",
+            "product/application/dto/ComparisonRequest",
+        ):
+            with self.subTest(dto=dto):
+                self.assert_groups([f"{root}catalog/{dto}.java"], backend=True, frontend=True)
+        for internal in (
+            "recommendation/infrastructure/ai/RecommendationAiResponse",
+            "catalog/product/application/internal/IndexResponse",
+            "catalog/product/application/ComparisonService",
+        ):
+            with self.subTest(internal=internal):
+                self.assert_groups([f"{root}{internal}.java"], backend=True)
+
     def test_internal_performance_controller_remains_backend_only(self) -> None:
         self.assert_groups(
             ["backend/src/main/java/com/pawcycle/backend/subscription/performance/SubscriptionBurstMeasurementController.java"],

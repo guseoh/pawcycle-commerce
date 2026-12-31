@@ -90,6 +90,9 @@ def is_backend_http_contract(path: str) -> bool:
     filename = PurePosixPath(path).name
     if filename.endswith("Controller.java") or filename.endswith("ExceptionHandler.java"):
         return True
+    # Catalog controllers expose application DTOs, including nested facets.
+    if re.match(r"catalog/[^/]+/application/", path[len(source_prefix):]):
+        return filename.endswith(("Request.java", "Response.java"))
     return bool(re.search(r"/(?:commerce|subscription)/[^/]*(?:Request|Response)\.java$", path))
 
 

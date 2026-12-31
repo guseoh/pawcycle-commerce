@@ -85,6 +85,8 @@ GitHub 파일 쓰기 또는 ref 변경 Tool을 호출하기 직전에 다음을 
 
 ## 변경과 문서
 
+기능 개선·리팩터링은 현재 동작과 실패 조건을 사용자와 확인하고 대안·선택 이유·기대 결과를 합의한 뒤 구현한다. 실제 diff와 검증 결과를 함께 보고 핵심 동작에 대한 미해결 질문을 병합 전에 다룬다. [Lean Harness §2·12](docs/runbook/lean-harness.md)를 따른다.
+
 지속적인 계약은 가장 가까운 권위 원본에 한 번만 기록한다.
 
 - 제품 요구사항: `docs/product/**`
@@ -117,13 +119,7 @@ CodeRabbit, Codex Review와 독립 검토는 결함 발견을 돕는 보조 수�
 
 `<!-- pawcycle-ai-handoff: review-ready -->` marker는 독립 검토를 시작할 수 있다는 신호이며 merge-ready나 승인을 뜻하지 않는다. `.github/workflows/request-coderabbit-review.yml`은 CodeRabbit 명령을 GitHub Actions bot으로 대신 실행하지 않고, native auto-review 대상이 아닌 저장소의 Ready PR에 최신 HEAD review가 없으면 **HEAD당 한 번의 manual-review handoff reminder**만 남긴다. native auto-review 대상 여부는 저장소 stargazer 수가 `scripts/request_coderabbit_review.py`의 `NATIVE_AUTO_REVIEW_STAR_THRESHOLD`(현재 10) 이상인지로 판정한다.
 
-실제 `@coderabbitai review`는 사용자 인증 GitHub identity에서만 요청한다. 일반 PR 검토 요청은 Read / Analyze이며 외부 리뷰 요청 권한을 포함하지 않는다. 사용자가 그 요청까지 명시적으로 위임했거나 승인된 실행 범위에 포함한 경우, 구현 에이전트(예: Codex)를 포함한 에이전트가 연결된 user-authenticated GitHub 경로로 최신 HEAD를 재확인한 뒤 HEAD당 한 번 요청할 수 있다. repository automation(GitHub Actions bot)은 이 명령을 대신 발행하지 않는다. reminder, passing status, request comment만으로 review 완료를 주장하지 않으며, Draft·reminder 처리와 최신 HEAD review evidence 확인 절차는 `pr-readiness-review` Skill을 따른다.
-
-외부 AI reviewer가 파일 수·rate limit·서비스 상태 때문에 실행되지 않았다는 이유만으로 coherent PR을 분리하지 않는다. 대신 리뷰 미실행을 명시하고 위험에 맞는 독립 검토와 테스트로 보완한다. 보완 검토가 필수 reviewer evidence를 면제하는 것은 아니다. 필수 reviewer evidence나 PR별 예외 Gate를 정한 승인 원본을 저장소에서 확인할 수 없거나 저장소 규칙과 충돌하면 Drift를 보고하고 Gate나 예외를 임의로 완화하지 않는다.
-
-Codex Review는 저장소의 Codex 설정이 켜 둔 자동 리뷰 또는 `@codex review` 요청으로 실행되며, 각 변경 파일에 가장 가까운 `AGENTS.md`의 `Review guidelines`를 따른다. `@codex review`도 `@coderabbitai review`와 같은 경계를 적용한다. 사용자가 위임했거나 승인된 실행 범위에 포함된 경우 구현 에이전트를 포함한 에이전트가 user-authenticated GitHub 경로로 최신 HEAD에 한 번 요청할 수 있으며, repository automation은 발행하지 않는다. Codex 자동 리뷰 설정의 변경은 사용자 결정이다. Codex Review는 보조 reviewer evidence이며 CodeRabbit evidence나 독립 검토를 대체하지 않는다. 최신 HEAD에 대한 `P0`·`P1` finding은 수정하거나, 무효 근거를 남기거나, 사용자가 명시적으로 수용하기 전까지 병합 blocker로 다룬다.
-
-고위험 변경은 구현 이유, 상태·데이터·transaction 경계, 실패 모드, 보호 테스트와 복구 경계를 설명할 수 있어야 병합을 권고한다.
+외부 리뷰 요청은 사용자 명시 위임과 사용자 인증 경로로 최신 HEAD당 한 번만 허용한다. 자체 검토는 독립 검토로 계산하지 않는다. 필수 증거나 예외 근거가 없으면 미충족으로 보고하며 임의로 면제하지 않는다. 최신 HEAD의 P0·P1은 해결·반증 또는 사용자 명시 수용 전까지 병합을 차단한다. 상세 절차는 [Lean Harness §12](docs/runbook/lean-harness.md)와 pr-readiness-review를 따른다.
 
 ## Review guidelines
 
@@ -147,15 +143,13 @@ Codex Review는 저장소의 Codex 설정이 켜 둔 자동 리뷰 또는 `@code
 
 ## LLM Wiki — 지속 기록 경계 (WIKI-CAPTURE-003)
 
-PawCycle은 [중앙 Wiki](https://github.com/guseoh/cs/tree/main/Wiki)의 `full` 기록 정책을 사용한다. **매 작업 종료 시 기록 후보를 평가**하며, `Repository Change` 완료, 승인된 `Design / Plan`(설계 확정) 완료 또는 `Operations Execution` 완료 시 공개 안전성과 도구 권한이 충족되면 `guseoh/cs`에 **임시 브랜치로 review PR을 생성하고 중앙 Wiki 검증(validator/CI) 통과와 최신 HEAD 재확인 후 병합 및 임시 브랜치 정리까지 수행**하는 것을 기본 위임한다.
+[중앙 Wiki](https://github.com/guseoh/llm-wiki/tree/main/Wiki)에 공개 가능한 확정 사항을 review PR로 기록한다. 병합은 별도 명시 위임과 검증이 필요하다.
 
-단순 `Read / Analyze` 질의는 별도 Wiki 기록 평가를 생략할 수 있으며 타 저장소 PR 생성·병합을 수행하지 않는다. 직접 `main` write, 검증 미통과·충돌 상태 병합, 범위 밖 타 저장소 쓰기는 금지한다. 이 위임은 이 저장소(`pawcycle-commerce`) PR의 자동 병합, 권위 원본 대체 또는 실제 운영 실행 승인을 의미하지 않는다.
-
-작업 시작 시 조회, 기록 분류, 공개성, 저장·병합·실패 처리는 [Lean Harness §16](docs/runbook/lean-harness.md)이 권위 원본이다. 메타데이터·관계 규격은 [중앙 Wiki/AGENTS.md](https://github.com/guseoh/cs/blob/main/Wiki/AGENTS.md)와 [capture policy](https://github.com/guseoh/cs/blob/main/Wiki/capture-policy.md)를 따른다.
+작업 시작 시 조회, 기록 분류, 공개성, 저장·병합·실패 처리는 [Lean Harness §16](docs/runbook/lean-harness.md)이 권위 원본이다. 메타데이터·관계 규격은 [중앙 Wiki/AGENTS.md](https://github.com/guseoh/llm-wiki/blob/main/Wiki/AGENTS.md)와 [capture policy](https://github.com/guseoh/llm-wiki/blob/main/Wiki/capture-policy.md)를 따른다.
 
 ## Obsidian 및 중앙 AI Wiki 접근
 
 - 이 저장소의 프로젝트 규칙을 진입점으로 사용한다. 설치된 공식 [Obsidian Agent Skills](https://github.com/obsidianmd/obsidian-skills)는 필요한 경우에만 활용한다.
-- 기존 결정·설계·장애·후속 작업을 조회할 때 [중앙 Wiki 실행 계약](https://github.com/guseoh/cs/blob/main/Wiki/AGENTS.md)과 [인덱스](https://github.com/guseoh/cs/blob/main/Wiki/index.md)를 따른다. 로컬 Vault와 CLI 접근이 허용되고 동기화 상태를 확인할 수 있으면 해당 Vault에서 필요한 기록만 읽는다. 그렇지 않으면 최신 GitHub 원문을 조회한다.
+- 기존 결정·설계·장애·후속 작업을 조회할 때 [중앙 Wiki 실행 계약](https://github.com/guseoh/llm-wiki/blob/main/Wiki/AGENTS.md)과 [인덱스](https://github.com/guseoh/llm-wiki/blob/main/Wiki/index.md)를 따른다. 로컬 Vault와 CLI 접근이 허용되고 동기화 상태를 확인할 수 있으면 해당 Vault에서 필요한 기록만 읽는다. 그렇지 않으면 최신 GitHub 원문을 조회한다.
 - 스킬은 접근 권한이나 MCP 서버가 아니다. CLI가 없거나 앱 실행·권한·동기화 확인이 불가능하면 제한을 보고하고 허용된 GitHub/파일 읽기 경로를 사용한다.
 - 기존 프로젝트 권위 원본, 기록 모드, 승인·PR·검증 절차는 그대로 유지한다. Wiki 쓰기는 중앙 규칙에 따르며 로컬 main 직접 편집이나 자동 병합으로 우회하지 않는다. 사용자 승인 없이 앱 설정·플러그인·CSS·파일 삭제를 수행하지 않는다.

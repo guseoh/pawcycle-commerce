@@ -40,7 +40,7 @@ handoff marker는 **검토 시작 신호**일 뿐 merge-ready, `Verified` 또는
    - **Manual review 요청 경계**: 위임이 없으면 임의로 `@coderabbitai review`·`@codex review`를 발행하지 않고 manual review 필요 상태를 보고한다. 위임된 경우(승인된 실행 범위 포함)에는 구현 에이전트를 포함한 에이전트가 user-authenticated GitHub 경로로 최신 HEAD를 재확인한 뒤 HEAD당 한 번 요청할 수 있다. repository automation은 이 명령을 대신 발행하지 않는다.
    - **Codex Review evidence 확인**: `chatgpt-codex-connector` 봇의 review submission과 inline comment를 확인한다. `commit_id`가 최신 HEAD와 다르면 stale로 취급하며, 사용량 제한·설정 꺼짐·리뷰 없음은 `Codex Review 미실행`으로 기록한다.
    - 최신 HEAD에 대한 Codex `P0`·`P1` finding은 수정 확인, 계약·테스트 근거를 남긴 무효 판정, 사용자의 명시적 수용 중 하나로 닫히기 전까지 blocker다. `P2`는 유효하면 수정하거나 후속 작업으로 분리하고 판정 근거를 남긴다.
-   - rate limit·파일 수·서비스 제한으로 최신 HEAD review가 없으면 한계를 기록하고 독립 diff 검토와 테스트로 보완한다. 필수 reviewer evidence와 예외 근거는 루트 `AGENTS.md`에 따라 확인하며, 근거가 없으면 미충족·Drift를 보고한다.
+   - rate limit·파일 수·서비스 제한으로 최신 HEAD review가 없으면 한계를 기록하고 독립 diff 검토와 테스트로 보완한다. 필수 reviewer evidence와 예외 근거는 Lean Harness §12에 따라 확인하며, 근거가 없으면 미충족·Drift를 보고한다.
    - review submission, inline thread, issue comment의 실제 상태를 최신 HEAD와 현재 계약·코드·테스트에 대조해 판정한다.
 
 4. **의미상 diff 검토**
@@ -69,3 +69,5 @@ handoff marker는 **검토 시작 신호**일 뿐 merge-ready, `Verified` 또는
 ## 병합 경계
 
 이 Skill의 기본 산출물은 **판정**이다. 사용자가 해당 PR의 병합까지 명시적으로 위임한 경우에만 루트 `AGENTS.md`의 병합 전 재확인 조건을 적용해 병합 단계로 진행한다.
+
+기술 검증과 사용자 검토 상태를 구분한다. 구현자의 자체 검토를 독립 검토로 표시하지 않는다. 기능 변경은 실제 diff에서 정상·실패 동작과 기대값을 대조하고 미해결 질문을 밝힌다. 상세 기준은 Lean Harness §12를 따른다.

@@ -27,6 +27,10 @@ Harness의 목적은 문서와 체크리스트를 늘리는 것이 아니라 다
 - 무관한 리팩터링·dependency·architecture는 함께 넣지 않는다.
 - AI reviewer의 파일 수 제한 때문에 coherent PR을 억지로 쪼개지 않는다.
 
+### 구현 전 합의
+
+기능 단위로 정상 흐름을 코드에서 추적하고 실패나 경합이 생기는 지점을 찾는다. 현상 유지 비용과 대안의 손익을 함께 검토한다. 사용자가 선택한 범위에서 구현 전에 입력과 기대 결과를 정한다. 예를 들어 같은 주문을 두 번 요청할 때 생성되는 주문 수와 두 번째 응답을 먼저 정한다. 핵심 가정이 바뀌면 다시 논의한다. 단순 문구 수정에는 별도 설계 문서를 요구하지 않는다.
+
 ## 3. 작업 등급
 
 | 등급 | 기준 | 기본 검증 |
@@ -156,7 +160,7 @@ CI는 **변경이 영향을 줄 수 있는 동작**을 검증한다.
 
 - Backend 내부 변경 → Backend
 - Frontend 변경 → Frontend
-- Backend 외부 HTTP contract → Backend + Frontend
+- Backend 외부 HTTP contract → Backend + Frontend. catalog 각 기능의 application 하위 Request·Response(중첩 응답 포함)도 대상이다. 새 경로나 명명 규칙을 도입할 때 분류 테스트를 함께 갱신한다.
 - Production runtime/contract → Production
 - Harness 문서·역할·등록된 Skill의 Markdown 문서 → Harness
 - `qa/**`, `infra/performance/**`의 Markdown 근거·설명 → Harness
@@ -225,6 +229,20 @@ CodeRabbit, Codex Review, 독립 검토와 사람 리뷰는 defect-discovery inp
 - 외부 reviewer 미실행을 숨기지 않지만, 그 서비스 제한에 맞추려고 작업 구조를 왜곡하지 않는다.
 - 고위험 작업은 독립 검토와 관련 regression evidence를 강화한다.
 
+### 실제 변경 검토
+
+실제 diff에서 핵심 분기와 실패 경로를 짚고 합의한 기대값과 관찰값을 대조한다. 사용자가 결과를 예측하거나 테스트로 확인할 수 있도록 낯선 원리는 해당 코드에 한해 학습한다. 설명하지 못한 핵심 동작은 병합 전에 함께 해결한다. CI 통과와 사용자 이해를 별도로 보고하며 AI가 이해 완료를 대신 선언하지 않는다. 별도 체크리스트나 점수는 만들지 않는다.
+
+### 외부 검토와 독립성
+
+실제 `@coderabbitai review`는 사용자 인증 GitHub identity에서만 요청한다. 일반 PR 검토 요청은 Read / Analyze이며 외부 리뷰 요청 권한을 포함하지 않는다. 사용자가 그 요청까지 명시적으로 위임했거나 승인된 실행 범위에 포함한 경우, 구현 에이전트(예: Codex)를 포함한 에이전트가 연결된 user-authenticated GitHub 경로로 최신 HEAD를 재확인한 뒤 HEAD당 한 번 요청할 수 있다. repository automation(GitHub Actions bot)은 이 명령을 대신 발행하지 않는다. reminder, passing status, request comment만으로 review 완료를 주장하지 않으며, Draft·reminder 처리와 최신 HEAD review evidence 확인 절차는 `pr-readiness-review` Skill을 따른다.
+
+외부 AI reviewer가 파일 수·rate limit·서비스 상태 때문에 실행되지 않았다는 이유만으로 coherent PR을 분리하지 않는다. 대신 리뷰 미실행을 명시하고 위험에 맞는 독립 검토와 테스트로 보완한다. 보완 검토가 필수 reviewer evidence를 면제하는 것은 아니다. 필수 reviewer evidence나 PR별 예외 Gate를 정한 승인 원본을 저장소에서 확인할 수 없거나 저장소 규칙과 충돌하면 Drift를 보고하고 Gate나 예외를 임의로 완화하지 않는다.
+
+Codex Review는 저장소의 Codex 설정이 켜 둔 자동 리뷰 또는 `@codex review` 요청으로 실행되며, 각 변경 파일에 가장 가까운 `AGENTS.md`의 `Review guidelines`를 따른다. `@codex review`도 `@coderabbitai review`와 같은 경계를 적용한다. 사용자가 위임했거나 승인된 실행 범위에 포함된 경우 구현 에이전트를 포함한 에이전트가 user-authenticated GitHub 경로로 최신 HEAD에 한 번 요청할 수 있으며, repository automation은 발행하지 않는다. Codex 자동 리뷰 설정의 변경은 사용자 결정이다. Codex Review는 보조 reviewer evidence이며 CodeRabbit evidence나 독립 검토를 대체하지 않는다. 최신 HEAD에 대한 `P0`·`P1` finding은 수정하거나, 무효 근거를 남기거나, 사용자가 명시적으로 수용하기 전까지 병합 blocker로 다룬다.
+
+고위험 변경은 구현 이유, 상태·데이터·transaction 경계, 실패 모드, 보호 테스트와 복구 경계를 설명할 수 있어야 병합을 권고한다.
+
 ## 13. GitHub Tool 쓰기
 
 GitHub·Git 쓰기 안전 경계(direct `main` write 금지, branch 명시, stale write 방지, 위임된 PR merge 조건)는 루트 `AGENTS.md`가 권위 원본이고, Tool별 preflight 절차는 `docs/runbook/github-mcp-agent.md`를 따른다. 이 문서에는 반복하지 않는다.
@@ -245,6 +263,8 @@ Harness 변경은 실제 반복 문제 또는 재현 가능한 실패를 근거�
 
 한 작업의 취향이나 일회성 예외를 공통 규칙으로 승격하지 않는다. 규칙을 추가할 때는 기존 중복 규칙을 제거할 수 있는지도 함께 본다.
 
+반복 결함은 재현 사례부터 남기고 기계적으로 판별 가능하면 회귀 테스트로 막는다. 규칙을 바꿀 때 관련 경로 지침·Skill·링크를 대조하고 중복 설명은 원본 참조로 바꾼다. 새 Skill은 기존 절차로 해결할 수 없는 반복 작업에만 추가한다.
+
 ## 15. 복구와 비소급
 
 - 저장소 변경은 일반 revert PR로 복구한다.
@@ -254,7 +274,7 @@ Harness 변경은 실제 반복 문제 또는 재현 가능한 실패를 근거�
 
 ## 16. LLM Wiki Capture — 작업 종료의 경량 맥락 보존
 
-PawCycle의 `full` 캡처 정책은 이 Harness의 **작업 종료 단계**로 적용한다. 이 단계는 `Read / Analyze`, `Design / Plan`, `Repository Change`, `Operations Execution`의 권한·작업 등급을 바꾸지 않으며, `pawcycle-commerce` PR의 자동 병합이나 실제 운영 실행 승인을 부여하지 않는다. 공통 기록 규격은 [중앙 Wiki capture policy](https://github.com/guseoh/cs/blob/main/Wiki/capture-policy.md)와 [Wiki handoff](https://github.com/guseoh/cs/blob/main/Wiki/handoff.md)를 참조한다.
+PawCycle의 `full` 캡처 정책은 이 Harness의 **작업 종료 단계**로 적용한다. 이 단계는 `Read / Analyze`, `Design / Plan`, `Repository Change`, `Operations Execution`의 권한·작업 등급을 바꾸지 않으며, `pawcycle-commerce` PR의 자동 병합이나 실제 운영 실행 승인을 부여하지 않는다. 공통 기록 규격은 [중앙 Wiki capture policy](https://github.com/guseoh/llm-wiki/blob/main/Wiki/capture-policy.md)와 [Wiki handoff](https://github.com/guseoh/llm-wiki/blob/main/Wiki/handoff.md)를 참조한다.
 
 ### 시작 시 조회
 
@@ -267,9 +287,9 @@ PawCycle의 `full` 캡처 정책은 이 Harness의 **작업 종료 단계**로 �
 1. **확인된 사건:** 무엇을 설계/구현/검증/조사했는지, 근거가 되는 Task ID·PR·commit·CI·ADR와 실제 검증 범위를 확인한다. 코드가 없는 설계도 기록할 수 있으나 `proposed`와 `accepted`를 혼동하지 않는다.
 2. **분류:** 사소한 수정, 테스트 실패/재검증, 조사 결과도 의미 있는 완료 단위면 한두 문장의 `Wiki/journal/pawcycle/YYYY-MM.md` 후보로 분류한다. 장기 판단이 변경된 경우에만 별도 Decision 후보로 기록하고, 재사용 가능한 실패 분석은 Lesson 후보로 분리한다.
 3. **중복과 출처:** `repo#PR`, commit SHA, Task ID와 기존 Wiki ID를 확인한다. 중앙 Actions가 수집하는 공개 병합 PR의 단순 활동 정보는 다시 복제하지 않고 필요하면 근거 링크와 추가 판단만 남긴다.
-4. **정확성·공개성:** Repo/CI/PR evidence에서 확인되지 않은 배포 결과는 `unverified`로 유지한다. Production 적용은 별도 승인과 사후 검증 근거 없이 성공으로 기록하지 않는다. `guseoh/cs`는 공개 저장소이므로 Secret, 내부 계정, 운영 원시값, 개인정보, 비공개 기록과 대화 전문처럼 공개 Wiki로 반출할 수 없는 사실은 **게시하지 않는다**.
+4. **정확성·공개성:** Repo/CI/PR evidence에서 확인되지 않은 배포 결과는 `unverified`로 유지한다. Production 적용은 별도 승인과 사후 검증 근거 없이 성공으로 기록하지 않는다. `guseoh/llm-wiki`는 공개 저장소이므로 Secret, 내부 계정, 운영 원시값, 개인정보, 비공개 기록과 대화 전문처럼 공개 Wiki로 반출할 수 없는 사실은 **게시하지 않는다**.
 5. **저장·병합 또는 전달:**
-   - **기본 위임 대상(`Repository Change` 완료, 승인된 `Design / Plan` 설계 확정, `Operations Execution` 완료):** 공개 안전성과 도구 권한이 충족되면 `guseoh/cs`에 고유 임시 브랜치로 **review PR을 생성**하고, 중앙 Wiki 검증(`wiki_validate.py`, `wiki_query.py evaluate`, `unittest`, CI) 통과와 최신 HEAD·mergeable 상태를 재확인한 뒤 **PR 병합과 임시 브랜치 정리까지 수행**한다. 직접 `main` write나 검증 없는 자동 병합은 금지한다.
+   - **확정된 변경·설계·운영 결과:** 공개 가능성과 권한을 확인하고 중복을 조회한 후 guseoh/llm-wiki의 임시 브랜치로 review PR을 만든다. 기본 종료점은 PR 제출이다. 사용자가 해당 병합까지 명시적으로 위임한 경우에만 중앙 검증·CI 통과, 최신 HEAD, 차단 리뷰와 병합 가능 여부를 확인하고 병합 후 해당 작업 브랜치를 정리한다. main 직접 쓰기는 금지한다.
    - **단순 `Read / Analyze` 또는 미확정 탐색:** 단순 질의형 `Read / Analyze`는 별도 기록 평가를 생략할 수 있다. 외부 저장소 쓰기로 확대하지 않고, 의미 있는 조사·발견이 있으면 후보만 정리한다.
    - **권한·공개성·검증 제한:** 도구 권한 부족, 공개 불가 정보, 중앙 Wiki 검증 실패 또는 충돌이 있으면 병합을 중단하고 기록 후보와 간단한 미반영 사유를 최종 결과에 남긴다. 중앙 Wiki의 자동 GitHub PR 수집과 이 절차는 서로 보완하지만 동일한 동작이 아니다.
 

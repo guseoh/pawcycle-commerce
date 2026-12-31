@@ -55,7 +55,7 @@ description: >-
    - 구현 에이전트 최종 응답에는 PR 번호/URL, 최신 HEAD SHA, 실행한 검증과 미실행 항목을 짧게 남긴다. 사용자가 이 정보를 리뷰 에이전트에 수동 복사해야 하는 계약으로 만들지는 않는다.
 
 8. **작업 종료 Wiki Capture 연결**
-   - 구현 완료 또는 검증 중단 후 `docs/runbook/lean-harness.md` §16에 따라 확인된 변경·중요한 결정·검증과 실패·미완료 사항을 **짧은 Wiki 후보**로 평가하고, 기본 위임 범위(`Repository Change` 완료 등)에서 공개 안전성과 도구 권한이 충족되면 `guseoh/cs` review PR 생성·검증 확인·병합 및 임시 브랜치 정리까지 진행하도록 Codex Prompt에 한 줄로 지시한다. 공통 Wiki 정책·스키마·원문을 Prompt에 복사하지 않는다.
+   - 완료·중단 시 Lean Harness §16에 따라 공개 가능한 기록 후보를 평가하고 guseoh/llm-wiki review PR과 별도 병합 위임 여부를 구분하도록 한 줄로 전달한다.
    - PR, commit, Task ID를 근거로 사용하고 동일 사실을 중복 기록하지 않는다. 제품 작업 결과 보고에는 실제 Wiki 상태(`Wiki PR 병합 완료` / `review PR 제출` / `기존 PR 자동 수집 대상` / `미반영` / `기록 대상 없음`)를 구별한다.
    - 중앙 Wiki에 대한 쓰기는 직접 `main` write를 금지하며, 권한·공개성·검증 조건이 충족되지 않으면 병합하지 않고 미반영 사유만 남긴다. Wiki 기록이나 병합 실패가 제품 PR 생성과 검증을 막지 않는다.
    - 이 기록 handoff는 `<!-- pawcycle-ai-handoff: review-ready -->` 리뷰 시작 marker와 별개다. Wiki 기록을 이유로 marker를 추가하거나 제품 PR의 merge 승인/실제 Production 검증을 주장하지 않는다.
