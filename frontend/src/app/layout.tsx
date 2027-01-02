@@ -12,7 +12,6 @@ import "./visual-closure-v3.css";
 import "./ui-ux.css";
 
 export const metadata: Metadata = {
-  title: "PawCycle Commerce",
   description: "반려동물 소모품을 쇼핑하고 정기배송을 관리하는 PawCycle입니다.",
 };
 

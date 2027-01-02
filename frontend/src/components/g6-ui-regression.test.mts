@@ -94,8 +94,26 @@ test("G6-03: Checkout explains distinct blockers beside the unchanged explicit a
   assert.match(checkout, /const checkoutBlockReason = !cart\.length/);
   assert.match(checkout, /: !addressId \? "주문할 배송지를 선택해 주세요\."/);
   assert.match(checkout, /aria-describedby=\{checkoutBlockReason \? "checkout-block-reason" : undefined\}/);
-  assert.match(checkout, /disabled=\{!cart\.length \|\| !addressId \|\| unavailable\.length > 0 \|\| busy\}/);
+  assert.match(checkout, /disabled=\{!coupons \|\| !cart\.length \|\| !addressId \|\| unavailable\.length > 0 \|\| busy\}/);
   assert.equal((checkout.match(/checkoutApi\.create\(/g) ?? []).length, 1);
+});
+
+test("배송지 미등록 상태와 쿠폰 선택 상태를 주문 요약에서 구분한다", () => {
+  const checkout = source("../app/checkout/page.tsx");
+  assert.match(checkout, /!addresses\.length \? "주문하려면 배송지를 추가해 주세요\."/);
+  assert.doesNotMatch(source("../app/addresses/page.tsx"), /첫 배송지 추가/);
+  assert.match(checkout, /href="#checkout-coupons".*couponStatus/);
+  assert.match(checkout, /couponError \? "조회 실패" : selectedCoupon\?\.name/);
+  assert.match(checkout, /id="checkout-coupons" tabIndex=\{-1\}/);
+});
+
+test("상품 설명이 비었을 때 문의 경로를 제공하고 정책별 확인 항목은 한 번만 안내한다", () => {
+  const detail = source("./product-detail-screen.tsx");
+  assert.doesNotMatch(detail, /아래 상세 설명 확인/);
+  assert.match(detail, /href="#product-questions-title">상품 문의로 이동/);
+  const policy = source("./trust-pages.tsx");
+  assert.equal(policy.match(/정보 미제공/g)?.length, 1);
+  assert.match(policy, /className="policy-availability"[\s\S]*?href="\/support"/);
 });
 
 test("G6-02: subscription and billing facts preserve server values and pagination", () => {
@@ -106,7 +124,9 @@ test("G6-02: subscription and billing facts preserve server values and paginatio
   assert.match(list, /\(page \+ 1\) \* result\.size >= result\.totalElements/);
   assert.match(billing, /<dt>등록 상태<\/dt><dd>\{status\.registered/);
   assert.match(billing, /<dt>서비스 상태<\/dt><dd>\{status\.configured/);
-  assert.match(billing, /aria-describedby=\{!status\.configured \? "billing-unavailable" : undefined\}/);
+  assert.match(billing, /\{status\.configured \? <button[^>]*disabled=\{busy \|\| prepared\}/);
+  assert.equal((billing.match(/현재 결제수단을 등록할 수 없어요\./g) ?? []).length, 1);
+  assert.doesNotMatch(billing, /billing-unavailable|필요한 경우 등록을 시작할 수 있어요/);
   assert.match(accountCss, /\.subscription-row-fact\s*\{[^}]*gap:6px/);
 });
 
@@ -148,4 +168,24 @@ test("G6 authentication expiry is announced only after an authenticated pet requ
   assert.match(authState, /role=\{announce \? "alert" : undefined\}/);
   assert.match(petScreen, /announce=\{authExpired\}/);
   assert.match(petScreen, /setAuthExpired\(true\); auth\.markAnonymous\(\)/);
+});
+
+test("checkout keeps the cancellation outcome after URL cleanup and announces coupon removal in the summary", () => {
+  const fail = source("../app/checkout/fail/page.tsx");
+  assert.match(fail, /useState\(\(\) => \{[^}]*USER_CANCEL[^}]*PAY_PROCESS_CANCELED/);
+  assert.match(fail, /window\.history\.replaceState/);
+  assert.match(fail, /cancelled \? "결제를 취소했습니다\." : "결제가 승인되지 않았습니다\."/);
+  const checkout = source("../app/checkout/page.tsx");
+  assert.match(checkout, /<aside className="checkout-summary"[^]*checkout-coupon-notice" role="status"[^]*<PriceSummary/);
+  assert.match(checkout, /couponNotice \? "다시 선택"/);
+});
+
+test("wishlist undo waits while the pointer or keyboard is inside and focuses the restored item", () => {
+  const wishlist = source("../app/wishlist/page.tsx");
+  assert.match(wishlist, /undoHovered \|\| undoFocused \|\| busy !== null\) return;/);
+  assert.match(wishlist, /onMouseEnter=.*setUndoHovered\(true\)/);
+  assert.match(wishlist, /onMouseLeave=.*setUndoHovered\(false\)/);
+  assert.match(wishlist, /onFocus=.*setUndoFocused\(true\)/);
+  assert.match(wishlist, /!event.currentTarget.contains\(event.relatedTarget\)/);
+  assert.match(wishlist, /focusItem\(item.productId\)/);
 });

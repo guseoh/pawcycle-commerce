@@ -1,5 +1,6 @@
 "use client";
 
+import { useReturnDrafts } from "@/components/customer-shell";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AuthRequiredState, ErrorState, LoadingState } from "@/components/async-state";
@@ -19,12 +20,15 @@ function PriceSummary({ pricing, couponSelected }: { pricing: PricingBreakdown; 
 
 export default function CheckoutPage() {
   const auth = useAuth();
+  const drafts = useReturnDrafts();
+  const [couponNotice, setCouponNotice] = useState<string | null>(null);
   const [cart, setCart] = useState<CartItem[] | null>(null);
   const [cartVersion, setCartVersion] = useState<number | null>(null);
   const [pricing, setPricing] = useState<PricingBreakdown | null>(null);
   const [addresses, setAddresses] = useState<Address[] | null>(null);
-  const [coupons, setCoupons] = useState<MemberCoupon[]>([]);
+  const [coupons, setCoupons] = useState<MemberCoupon[] | null>(null);
   const [couponError, setCouponError] = useState<string | null>(null);
+  const [addressNotice, setAddressNotice] = useState<string | null>(null);
   const [addressId, setAddressId] = useState<number | null>(null);
   const [couponId, setCouponId] = useState<number | null>(null);
   const [result, setResult] = useState<CheckoutResult | null>(null);
@@ -36,13 +40,17 @@ export default function CheckoutPage() {
 
   const load = useCallback(async (): Promise<boolean> => {
     if (auth.status !== "authenticated") return false;
+    setCoupons(null);
     try {
       const [cartResult, addressResult] = await Promise.all([cartApi.get(), addressApi.list()]);
+      const delivery = await drafts.takeAddress(auth.memberId, cartResult.version, addressResult);
+      setAddressNotice(delivery?.notice ?? null);
       setCart(cartResult.items);
       setCartVersion(cartResult.version);
       setPricing(cartResult.pricing);
       setAddresses(addressResult);
       setAddressId((current) => {
+        if (delivery) return delivery.id;
         if (current !== null && addressResult.some((address) => address.addressId === current)) return current;
         return addressResult.find((address) => address.isDefault)?.addressId ?? addressResult[0]?.addressId ?? null;
       });
@@ -51,9 +59,16 @@ export default function CheckoutPage() {
         const couponResult = await couponApi.list();
         const availableCoupons = couponResult.filter((coupon) => coupon.status === "AVAILABLE");
         setCoupons(availableCoupons);
-        setCouponId((current) => current !== null && availableCoupons.some((coupon) => coupon.memberCouponId === current) ? current : null);
+        const saved = drafts.takeCoupon(auth.memberId, cartResult.version, availableCoupons.map(coupon => coupon.memberCouponId));
+        setCouponNotice(saved?.notice ?? null);
+        setCouponId(current => {
+          if (saved) return saved.id;
+          return availableCoupons.some(coupon => coupon.memberCouponId === current) ? current : null;
+        });
         setCouponError(null);
       } catch (reason) {
+        drafts.saveCoupon(null);
+        setCouponNotice(null);
         setCoupons([]);
         setCouponId(null);
         setCouponError(reason instanceof ApiError ? reason.message : "사용 가능한 쿠폰을 확인하지 못했습니다.");
@@ -70,7 +85,7 @@ export default function CheckoutPage() {
       setError(withRequestReference(reason instanceof ApiError ? reason.message : "주문 정보를 불러오지 못했습니다.", reason));
       return false;
     }
-  }, [auth]);
+  }, [auth, drafts]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 0);
@@ -78,6 +93,7 @@ export default function CheckoutPage() {
   }, [load, retry]);
 
   function chooseAddress(value: string) {
+    setAddressNotice(null);
     setAddressId(Number(value) || null);
     key.current = null;
     keyIdentity.current = null;
@@ -85,6 +101,7 @@ export default function CheckoutPage() {
   }
 
   function chooseCoupon(value: string) {
+    setCouponNotice(null);
     setCouponId(Number(value) || null);
     key.current = null;
     keyIdentity.current = null;
@@ -92,7 +109,7 @@ export default function CheckoutPage() {
   }
 
   async function checkout() {
-    if (!addressId || !cart?.length || busy) return;
+    if (!addressId || !cart?.length || !coupons || busy) return;
     if (cart.some((item) => !item.purchasable)) {
       setError("구매할 수 없는 상품이 있습니다. 장바구니에서 상품 상태를 확인해 주세요.");
       return;
@@ -148,7 +165,12 @@ export default function CheckoutPage() {
   }
 
   const unavailable = cart.filter((item) => !item.purchasable);
+  const selectedCoupon = coupons?.find(coupon => coupon.memberCouponId === couponId);
+  const couponStatus = !coupons ? "확인 중" : couponError ? "조회 실패" : selectedCoupon?.name
+    ?? (coupons.length ? `${coupons.length}장 사용 가능` : "사용 가능 0장");
   const checkoutBlockReason = !cart.length ? "장바구니에 상품이 없어 주문을 준비할 수 없습니다."
+    : !addresses.length ? "주문하려면 배송지를 추가해 주세요."
+    : addressNotice ? addressNotice
     : !addressId ? "주문할 배송지를 선택해 주세요."
     : unavailable.length ? "구매할 수 없는 상품을 장바구니에서 확인해 주세요." : null;
   return <section>
@@ -156,15 +178,36 @@ export default function CheckoutPage() {
     {error ? <p className="error-summary" role="alert">{error}</p> : null}
     <div className="checkout-layout">
       <div className="checkout-main">
-        <section className="checkout-step" aria-labelledby="checkout-address-title"><h2 id="checkout-address-title">01　배송지</h2>
+        <section className="checkout-step" aria-labelledby="checkout-address-title"><h2 id="checkout-address-title" tabIndex={-1}>01　배송지</h2>
           {addresses.length ? <fieldset><legend className="sr-only">받는 주소</legend>{addresses.map(address => <label key={address.addressId} className="radio-card"><input type="radio" name="checkout-address" checked={addressId === address.addressId} onChange={() => chooseAddress(String(address.addressId))} /><strong>{address.name || address.recipientName}{address.isDefault ? " · 기본 배송지" : ""}</strong><span>{address.recipientName} · {address.recipientPhone}</span><span>({address.postalCode}) {address.addressLine1} {address.addressLine2}</span></label>)}</fieldset> : <p className="field-help">배송지를 먼저 추가해 주세요.</p>}
-          <Link className="text-link" href="/addresses?returnTo=%2Fcheckout">{addresses.length ? "배송지 관리" : "배송지 등록하기 →"}</Link>
+          <Link className="text-link" href="/addresses?returnTo=%2Fcheckout" onNavigate={() => {
+            const selectedAddress = addresses.find(address => address.addressId === addressId);
+            if (selectedAddress && auth.memberId !== null && cartVersion !== null) {
+              drafts.saveAddress(auth.memberId, cartVersion, selectedAddress);
+            }
+            drafts.saveCoupon(auth.memberId !== null && cartVersion !== null && selectedCoupon
+              ? { memberId: auth.memberId, version: cartVersion, id: selectedCoupon.memberCouponId }
+              : null);
+          }}>{addresses.length ? "배송지 관리" : "배송지 추가 →"}</Link>
         </section>
-        <section className="checkout-items" aria-labelledby="checkout-items-title"><div className="section-title"><h2 id="checkout-items-title">02　주문 상품</h2><span className="count-badge">{cart.length}개</span></div>{cart.length ? <ul className="checkout-item-list">{cart.map(item => <li key={item.skuId}><div className="checkout-item-copy"><strong>{item.productName}</strong><span>{item.skuName} · {item.quantity}개</span><span>옵션 단가 {formatPrice(item.unitPrice ?? item.price)}</span><span className={item.purchasable ? "cart-availability is-available" : "cart-availability is-unavailable"}>{item.purchasable ? "구매 가능" : `구매 불가 · 현재 재고 ${item.availableQuantity}개`}</span></div><div className="checkout-line-amount"><span>상품 금액</span><strong>{formatPrice(item.lineAmount)}</strong></div></li>)}</ul> : <div className="empty-callout">장바구니가 비어 있어요. <Link href="/products">상품을 먼저 담아주세요.</Link></div>}<Link className="text-link" href="/cart">장바구니에서 수량 변경</Link></section>
-        <section className="checkout-step"><h2>03　쿠폰</h2>{coupons.length ? <label className="form-field"><span className="field-label">사용할 쿠폰</span><select className="input" value={couponId ?? ""} onChange={event => chooseCoupon(event.target.value)}><option value="">쿠폰 사용 안 함</option>{coupons.map(coupon => <option key={coupon.memberCouponId} value={coupon.memberCouponId}>{coupon.name} · {coupon.discountType === "PERCENTAGE" ? `${coupon.discountValue}% 할인` : formatPrice(coupon.discountValue)}</option>)}</select></label> : <p className="field-help">사용 가능한 쿠폰이 없어도 할인 없이 진행할 수 있어요.</p>}{couponError ? <p className="field-help">{couponError}</p> : null}<p className="field-help">선택한 쿠폰은 주문 준비 후 최종 결제 금액에 반영됩니다.</p></section>
+        <section className="checkout-items" aria-labelledby="checkout-items-title"><div className="section-title"><h2 id="checkout-items-title" tabIndex={-1}>02　주문 상품</h2><span className="count-badge">{cart.length}개</span></div>{cart.length ? <ul className="checkout-item-list">{cart.map(item => <li key={item.skuId}><div className="checkout-item-copy"><strong>{item.productName}</strong><span>{item.skuName} · {item.quantity}개</span><span>옵션 단가 {formatPrice(item.unitPrice ?? item.price)}</span><span className={item.purchasable ? "cart-availability is-available" : "cart-availability is-unavailable"}>{item.purchasable ? "구매 가능" : `구매 불가 · 현재 재고 ${item.availableQuantity}개`}</span></div><div className="checkout-line-amount"><span>상품 금액</span><strong>{formatPrice(item.lineAmount)}</strong></div></li>)}</ul> : <div className="empty-callout">장바구니가 비어 있어요. <Link href="/products">상품을 먼저 담아주세요.</Link></div>}<Link className="text-link" href="/cart">장바구니에서 수량 변경</Link></section>
+        <section className="checkout-step" aria-labelledby="checkout-coupons">
+          <h2 id="checkout-coupons" tabIndex={-1}>03　쿠폰</h2>
+          {!coupons ? <p className="field-help">쿠폰을 확인하고 있어요.</p> : couponError ?
+            <p className="field-help">{couponError} 쿠폰 없이 주문을 진행할 수 있어요.</p> : coupons.length ? <> <label className="form-field"><span className="field-label">사용할 쿠폰</span><select className="input" value={couponId ?? ""} onChange={event => chooseCoupon(event.target.value)}><option value="">쿠폰 사용 안 함</option>{coupons.map(coupon => <option key={coupon.memberCouponId} value={coupon.memberCouponId}>{coupon.name} · {coupon.discountType === "PERCENTAGE" ? `${coupon.discountValue}% 할인` : formatPrice(coupon.discountValue)}</option>)}</select></label>
+            <p className="field-help">선택한 쿠폰은 주문 준비 후 최종 결제 금액에 반영됩니다.</p>
+          </> : <p className="field-help">사용할 수 있는 쿠폰이 없습니다.</p>}
+        </section>
       </div>
-      <aside className="checkout-summary"><h2>결제 예상 금액</h2><PriceSummary pricing={pricing} couponSelected={Boolean(couponId)} />{checkoutBlockReason ? <div id="checkout-block-reason" className="checkout-block-reason" role="status"><p>{checkoutBlockReason}</p>{!cart.length ? <Link className="text-link" href="/products">상품 둘러보기 →</Link> : !addressId ? <Link className="text-link" href="/addresses?returnTo=%2Fcheckout">배송지 관리 →</Link> : <Link className="text-link" href="/cart">장바구니 확인 →</Link>}</div> : null}<button className="button button-primary" type="button" aria-describedby={checkoutBlockReason ? "checkout-block-reason" : undefined} aria-busy={busy} disabled={!cart.length || !addressId || unavailable.length > 0 || busy} onClick={() => void checkout()}>{busy ? "준비 중" : "주문 생성 및 결제 준비"}</button><p className="field-help">이 단계는 결제 완료가 아닙니다. 주문 준비가 끝나면 결제 화면으로 이어집니다.</p></aside>
+      <aside className="checkout-summary">
+        <h2>결제 예상 금액</h2>
+        <div className="checkout-review-links">
+          <a href="#checkout-items-title">주문 상품 {cart.length}개</a>
+          <a href="#checkout-coupons"><span aria-live={couponNotice ? "off" : "polite"}>쿠폰 · {couponStatus}</span>{coupons?.length ? <strong>{couponNotice ? "다시 선택" : selectedCoupon ? "변경" : "선택"}</strong> : null}</a>
+        </div>
+        {couponNotice ? <p className="checkout-coupon-notice" role="status">{couponNotice}</p> : null}
+        <PriceSummary pricing={pricing} couponSelected={Boolean(couponId)} />{checkoutBlockReason ? <div id="checkout-block-reason" className="checkout-block-reason" role="status"><p>{checkoutBlockReason}</p>{!cart.length ? <Link className="text-link" href="/products">상품 둘러보기 →</Link> : !addresses.length ? <Link className="text-link" href="/addresses?returnTo=%2Fcheckout">배송지 추가 →</Link> : !addressId ? <a className="text-link" href="#checkout-address-title">배송지 선택 →</a> : <Link className="text-link" href="/cart">장바구니 확인 →</Link>}</div> : null}<button className="button button-primary" type="button" aria-describedby={checkoutBlockReason ? "checkout-block-reason" : undefined} aria-busy={busy} disabled={!coupons || !cart.length || !addressId || unavailable.length > 0 || busy} onClick={() => void checkout()}>{busy ? "준비 중" : "주문 생성 및 결제 준비"}</button><p className="field-help">이 단계는 결제 완료가 아닙니다. 주문 준비가 끝나면 결제 화면으로 이어집니다.</p></aside>
     </div>
-    {cart.length && addressId && unavailable.length === 0 ? <div className="mobile-transaction-bar"><strong>{formatPrice(pricing.paymentAmount)}</strong><button className="button button-primary" type="button" disabled={busy} onClick={() => void checkout()}>{busy ? "준비 중" : "주문 생성 및 결제 준비"}</button></div> : null}
+    {cart.length && addressId && unavailable.length === 0 ? <div className="mobile-transaction-bar"><strong>{formatPrice(pricing.paymentAmount)}</strong><button className="button button-primary" type="button" disabled={!coupons || busy} onClick={() => void checkout()}>{busy ? "준비 중" : "주문 생성 및 결제 준비"}</button></div> : null}
   </section>;
 }

@@ -5,7 +5,7 @@ const trustSections = {
     eyebrow: "배송 정책",
     title: "배송 안내",
     intro: "배송 흐름과 구매 전에 확인할 조건을 함께 안내합니다.",
-    missing: [["배송비·무료배송 조건", "정보 미제공"], ["출고 기준·예상 소요일", "정보 미제공"], ["배송 가능 지역·추가 비용", "정보 미제공"]],
+    conditions: ["배송비·무료배송 조건", "출고 기준·예상 소요일", "배송 가능 지역·추가 비용"],
     sections: [
       ["배송 시작", "주문 확인이 완료되면 배송 준비를 시작합니다. 배송 상태는 주문 상세와 알림에서 확인할 수 있어요."],
       ["배송지 확인", "주문하기 전에 선택한 배송지를 다시 확인합니다. 주문이 완료된 뒤에는 주문 상세에서 실제 배송지를 확인할 수 있어요."],
@@ -15,8 +15,8 @@ const trustSections = {
   returns: {
     eyebrow: "교환·반품 정책",
     title: "교환·반품 안내",
-    intro: "이용 가능한 요청 절차와 확인이 필요한 반품 조건을 안내합니다.",
-    missing: [["교환·반품 가능 기간", "정보 미제공"], ["반품 배송비·부담 기준", "정보 미제공"], ["제외 상품·제한 조건", "정보 미제공"]],
+    intro: "반품 요청부터 처리 상태 확인까지 주문별 절차를 안내합니다.",
+    conditions: ["교환·반품 가능 기간", "반품 배송비·부담 기준", "제외 상품·제한 조건"],
     sections: [
       ["반품 요청", "배송 완료 후 반품을 요청할 수 있는 주문에는 주문 상세에 반품 요청 메뉴가 표시됩니다. 사유를 입력해 접수해 주세요."],
       ["주문 취소", "취소할 수 있는 주문에는 주문 상세에 주문 취소 버튼이 표시됩니다. 배송 준비가 진행된 뒤에는 취소가 제한될 수 있어요."],
@@ -27,7 +27,15 @@ const trustSections = {
 
 export function TrustPolicyPage({ kind }: { kind: keyof typeof trustSections }) {
   const page = trustSections[kind];
-  return <section className="trust-page"><header className="page-heading"><p className="eyebrow">{page.eyebrow}</p><h1>{page.title}</h1><p>{page.intro}</p></header><div className="policy-page-layout"><section className="policy-availability" aria-labelledby="policy-availability-title"><h2 id="policy-availability-title">구매 전 확인할 조건</h2><dl>{page.missing.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl><p className="field-help">아래 절차 안내만으로 비용·기간이 확정되는 것은 아닙니다. 필요한 조건이 제공되지 않았다면 주문 전에 확인해 주세요.</p></section><ol className="trust-card-list policy-steps" aria-label={`${page.title} 확인 절차`}>{page.sections.map(([title, body]) => <li key={title}><h2>{title}</h2><p>{body}</p></li>)}</ol></div><div className="trust-next-links"><Link className="button button-secondary" href="/orders">주문 내역 확인</Link><Link className="button button-secondary" href="/faq">자주 묻는 질문</Link><Link className="button button-primary" href="/support">고객지원으로 이동</Link></div></section>;
+  return <section className="trust-page"><header className="page-heading"><p className="eyebrow">{page.eyebrow}</p><h1>{page.title}</h1><p>{page.intro}</p></header><div className="policy-page-layout"><section className="policy-availability" aria-labelledby="policy-availability-title"><h2 id="policy-availability-title">{kind === "returns" ? "교환·반품 조건" : "구매 전 확인할 조건"}</h2>
+    <ul>{page.conditions.map(label => <li key={label}>{label}</li>)}</ul>
+    <p className="field-help"><strong>정보 미제공</strong> · {kind === "returns"
+      ? "위 조건은 아직 공개되지 않았습니다. 반품 요청 메뉴는 대상 주문의 상세 화면에서 확인할 수 있습니다."
+      : "위 조건은 아직 안내되지 않았습니다. 주문 전에 확인해 주세요."}</p>
+    {kind === "returns"
+      ? <Link className="text-link" href="/orders">주문 내역에서 반품 요청 확인 →</Link>
+      : <Link className="text-link" href="/support">고객지원으로 이동 →</Link>}
+  </section><ol className="trust-card-list policy-steps" aria-label={`${page.title} 확인 절차`}>{page.sections.map(([title, body]) => <li key={title}><h2>{title}</h2><p>{body}</p></li>)}</ol></div><div className="trust-next-links">{kind !== "returns" ? <Link className="button button-secondary" href="/orders">주문 내역 확인</Link> : null}<Link className="button button-secondary" href="/faq">자주 묻는 질문</Link></div></section>;
 }
 
 export function FaqPage() {

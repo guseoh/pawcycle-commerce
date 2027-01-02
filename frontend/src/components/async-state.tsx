@@ -13,6 +13,21 @@ export function LoadingState({ children }: { children: React.ReactNode }) {
   );
 }
 
+export function EmptyState({ title, message, children, headingLevel = 2 }: {
+  title: string;
+  message: string;
+  children: React.ReactNode;
+  headingLevel?: 2 | 3;
+}) {
+  const titleId = useId();
+  const Heading = headingLevel === 3 ? "h3" : "h2";
+  return <section className="empty-state-panel" aria-labelledby={titleId}>
+    <Heading id={titleId}>{title}</Heading>
+    <p>{message}</p>
+    {children}
+  </section>;
+}
+
 interface ErrorStateProps {
   headingLevel?: 1 | 2 | 3;
   title: string;
@@ -54,7 +69,6 @@ export function ErrorState({
       aria-atomic="true"
       aria-labelledby={titleId}
     >
-      <p className="eyebrow">확인할 수 없음</p>
       <Heading id={titleId}>{title}</Heading>
       <p>{message}</p>
       <div className="button-row">

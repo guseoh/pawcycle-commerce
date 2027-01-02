@@ -52,3 +52,10 @@ test("trust refresh validates against the newest purchase selection and ignores 
   assert.match(detail, /function changePurchaseQuantity\(nextQuantity: string\)/);
   assert.match(detail, /onQuantityChange=\{changePurchaseQuantity\}/);
 });
+
+test("returns directs customers to order history without a support round trip", () => {
+  const policy = source("./trust-pages.tsx");
+  assert.match(policy, /kind === "returns"\s*\? <Link className="text-link" href="\/orders">주문 내역에서 반품 요청 확인/);
+  assert.match(policy, /위 조건은 아직 공개되지 않았습니다/);
+  assert.match(policy, /kind !== "returns" \? <Link className="button button-secondary" href="\/orders"/);
+});

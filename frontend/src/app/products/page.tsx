@@ -1,8 +1,9 @@
 "use client";
 
+import { useReturnDrafts } from "@/components/customer-shell";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ErrorState, LoadingState, CatalogSkeleton } from "@/components/async-state";
+import { EmptyState, ErrorState, LoadingState, CatalogSkeleton } from "@/components/async-state";
 import { UnitInput } from "@/components/unit-input";
 import { CommerceOverlay } from "@/components/commerce-overlay";
 import { formatPetType } from "@/lib/frontend-utils";
@@ -28,11 +29,33 @@ function ProductsContent() {
   const [state, setState] = useState<LoadState | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
   const [filterGroup, setFilterGroup] = useState("all");
+  const drafts = useReturnDrafts();
+  const returnScroll = useRef<{ top: number; productId?: number } | null>(null);
+  const compareTray = useRef<HTMLElement>(null);
+
+  function revealFocusedControl(target: HTMLElement) {
+    const tray = compareTray.current;
+    if (!tray || !target.matches(":focus-visible, .compare-toggle input:focus") || window.innerWidth < 1024) return;
+    const control = target.closest(".compare-toggle") ?? target;
+    const bounds = control.getBoundingClientRect();
+    const overlap = bounds.bottom + 8 - tray.getBoundingClientRect().top;
+    if (overlap > 0 || bounds.top < 96) {
+      window.scrollBy({ top: overlap > 0 ? overlap : bounds.top - 96, behavior: "instant" });
+    }
+  }
+
   const [compareMode, setCompareMode] = useState(false);
   const [compareIds, setCompareIds] = useState<number[]>([]);
+  const [compareMessage, setCompareMessage] = useState<string | null>(null);
+  // A new selection can mount or resize the tray after the focus event.
+  useEffect(() => {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active.matches(".compare-toggle input")) {
+      revealFocusedControl(active);
+    }
+  }, [compareIds, compareMessage]);
   const [compareNames, setCompareNames] = useState<Record<number, string>>({});
   const [compareThumbnails, setCompareThumbnails] = useState<Record<number, string | null>>({});
-  const [compareMessage, setCompareMessage] = useState<string | null>(null);
   const filterButton = useRef<HTMLButtonElement>(null);
 
   const discovery = useCatalogDiscovery();
@@ -42,9 +65,19 @@ function ProductsContent() {
   useEffect(() => {
     const requestFilters = parseCatalogFilters(new URLSearchParams(query));
     return loadProductResults(requestFilters,
-      (response) => setState({ key: requestKey, status: "success", response }),
+      (response) => {
+        const saved = drafts.takeComparison(query);
+        if (saved) {
+          setCompareMode(true);
+          setCompareIds(saved.ids);
+          setCompareNames(saved.names);
+          setCompareThumbnails(saved.thumbnails);
+          returnScroll.current = { top: saved.scrollY, productId: saved.detailId };
+        }
+        setState({ key: requestKey, status: "success", response });
+      },
       (error) => setState({ key: requestKey, status: "error", message: catalogPriceRangeError(requestFilters) ?? (error instanceof ApiError ? error.message : "상품 목록을 불러오지 못했습니다.") }));
-  }, [query, requestKey]);
+  }, [drafts, query, requestKey]);
 
   const current = state?.key === requestKey ? state : null;
   const products = current?.status === "success" ? (current.response.items ?? current.response.products ?? []) : [];
@@ -52,6 +85,17 @@ function ProductsContent() {
 
   useEffect(() => {
     if (current?.status !== "success") return;
+    if (returnScroll.current !== null) {
+      const { top, productId } = returnScroll.current;
+      returnScroll.current = null;
+      requestAnimationFrame(() => {
+        window.scrollTo({ top, behavior: "instant" });
+        if (productId !== undefined) {
+          document.querySelector<HTMLElement>(`[data-product-id="${productId}"] .catalog-title-link`)?.focus({ preventScroll: true });
+        }
+      });
+      return;
+    }
     try {
       const raw = sessionStorage.getItem("pawcycle.catalog-return");
       if (!raw) return;
@@ -87,13 +131,17 @@ function ProductsContent() {
 
   function toggleCompare(productId: number, name: string) {
     const result = toggleComparisonId(compareIds, productId);
-    if (!result.accepted) { setCompareMessage("상품 비교는 최대 3개까지 선택할 수 있어요."); return; }
+    if (!result.accepted) { setCompareMessage("최대 3개까지 비교할 수 있어요. 선택한 상품을 하나 빼고 다시 선택해 주세요."); return; }
     setCompareMessage(null);
     setCompareIds(result.ids);
     setCompareNames((names) => result.reason === "removed" ? Object.fromEntries(Object.entries(names).filter(([id]) => Number(id) !== productId)) : { ...names, [productId]: name });
     setCompareThumbnails((thumbnails) => result.reason === "removed"
       ? Object.fromEntries(Object.entries(thumbnails).filter(([id]) => Number(id) !== productId))
       : { ...thumbnails, [productId]: products.find((product) => product.productId === productId)?.thumbnailUrl ?? null });
+  }
+
+  function saveComparison(detailId?: number) {
+    drafts.saveComparison({ query, ids: compareIds, names: compareNames, thumbnails: compareThumbnails, scrollY: window.scrollY, detailId });
   }
 
   function closeCompareMode() {
@@ -124,18 +172,38 @@ function ProductsContent() {
         {discovery.state.status === "error" ? <div className="inline-alert" role="alert"><p>{discovery.state.message} 검색과 기본 필터는 계속 사용할 수 있습니다.</p><button className="button button-secondary" onClick={discovery.retry}>탐색 정보 재시도</button></div> : null}
         <CatalogFilterForm key={`${query}|${filterGroup}`} group={filterGroup} filters={filters} metadata={metadata} onApply={(next) => { track([createInteractionEvent({ type: "FILTER", source: "catalog-filter", context: interactionContext(next) })]); router.push(catalogHref({ ...next, page: 0 })); setFilterOpen(false); filterButton.current?.focus(); }} />
       </CommerceOverlay> : null}
-      <section className="catalog-results" aria-label="상품 검색 결과" aria-busy={!current} onClickCapture={(event) => { const card = (event.target as HTMLElement).closest<HTMLElement>("[data-product-id]"); const link = (event.target as HTMLElement).closest("a[href^='/products/']"); if (!card || !link) return; rememberCatalogReturn(catalogHref(filters)); try { sessionStorage.setItem("pawcycle.catalog-return", JSON.stringify({ query, productId: Number(card.dataset.productId), scrollY: window.scrollY })); } catch { /* Browsing storage is optional. */ } }}>
+      <section className="catalog-results" aria-label="상품 검색 결과" aria-busy={!current} onClickCapture={(event) => {
+        if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        const link = (event.target as Element).closest<HTMLAnchorElement>("a[href^='/products/']");
+        const card = link?.closest<HTMLElement>("[data-product-id]");
+        if (!card || link?.target === "_blank") return;
+        const productId = Number(card.dataset.productId);
+        rememberCatalogReturn(catalogHref(filters));
+        if (compareMode && compareIds.length) {
+          saveComparison(productId);
+          return;
+        }
+        try { sessionStorage.setItem("pawcycle.catalog-return", JSON.stringify({ query, productId, scrollY: window.scrollY })); } catch { /* Browsing storage is optional. */ }
+      }}>
         <h2 className="sr-only">상품 목록</h2>
         {!current ? <CatalogSkeleton /> : null}
         {current?.status === "error" ? <ErrorState headingLevel={3} title="상품 목록을 불러오지 못했습니다." message={current.message} onRetry={() => setRetryKey((value) => value + 1)} /> : null}
         {current?.status === "success" ? <>
-          {products.length ? <div className="catalog-products-grid" data-layout={products.length <= 6 ? "balanced" : "regular"}>{products.map((product) => <CatalogProductCard key={product.productId} product={product} compareSelected={compareIds.includes(product.productId)} onCompare={compareMode ? () => toggleCompare(product.productId, product.name) : undefined} />)}</div> : <div className="state-panel"><h3>{activeFilterCount(filters) ? "찾는 상품이 없어요." : "상품을 준비하고 있어요."}</h3><p>필터를 줄이거나 다른 검색어로 찾아보세요.</p><button className="button button-secondary" onClick={() => router.push("/products")}>전체 상품 보기</button></div>}
+          {products.length ? <div className="catalog-products-grid" onFocus={event => revealFocusedControl(event.target)} data-layout={products.length <= 6 ? "balanced" : "regular"}>{products.map((product) => <CatalogProductCard key={product.productId} product={product} compareSelected={compareIds.includes(product.productId)} onCompare={compareMode ? () => toggleCompare(product.productId, product.name) : undefined} />)}</div> : <EmptyState headingLevel={3} title={activeFilterCount(filters) ? "찾는 상품이 없어요." : "상품을 준비하고 있어요."}
+            message={activeFilterCount(filters) ? "필터를 줄이거나 다른 검색어로 찾아보세요." : "상품이 등록되면 이곳에 표시됩니다."}>
+            {activeFilterCount(filters) ? <button className="button button-primary" onClick={() => router.push("/products")}>전체 상품 보기</button> :
+              <button className="button button-primary" onClick={() => router.push("/")}>홈으로 이동</button>}
+          </EmptyState>}
           {current.response.totalPages > 1 ? <nav className="pagination-row" aria-label="상품 목록 페이지"><button className="button button-secondary" type="button" disabled={current.response.page <= 0} onClick={() => { router.push(catalogHref({ ...filters, page: current.response.page - 1 })); window.scrollTo({ top: 0 }); document.getElementById("catalog-results-title")?.focus(); }}>이전</button><span>{current.response.page + 1} / {current.response.totalPages}</span><button className="button button-secondary" type="button" disabled={current.response.page + 1 >= current.response.totalPages} onClick={() => { router.push(catalogHref({ ...filters, page: current.response.page + 1 })); window.scrollTo({ top: 0 }); document.getElementById("catalog-results-title")?.focus(); }}>다음</button></nav> : null}
         </> : null}
       </section>
     </div>
-    {compareMode && compareMessage ? <p className="compare-selection-message" role="status">{compareMessage}</p> : null}
-    {compareMode && compareIds.length > 0 ? <aside className="compare-tray" aria-label="상품 비교 선택"><strong>상품 비교 {compareIds.length}/3</strong><ul className="compare-selection-list">{compareIds.map((id) => <li key={id}>{compareThumbnails[id] ? <CatalogImage src={compareThumbnails[id]} alt="" className="compare-selection-image" /> : null}<span>{compareNames[id] ?? `상품 #${id}`}</span><button className="compare-remove" type="button" onClick={() => toggleCompare(id, compareNames[id] ?? `상품 #${id}`)} aria-label={`${compareNames[id] ?? `상품 #${id}`} 비교에서 제거`}>×</button></li>)}</ul><div className="button-row"><button className="button button-secondary" type="button" onClick={() => { setCompareIds([]); setCompareNames({}); setCompareThumbnails({}); setCompareMessage(null); }}>전체 해제</button><button className="button button-primary" type="button" disabled={compareIds.length < 2} onClick={() => router.push(comparisonHref(compareIds))}>비교하기</button></div></aside> : null}
+    {compareMode && compareIds.length > 0 ? <aside ref={compareTray} className="compare-tray" aria-label="상품 비교 선택">
+      <p className="compare-selection-message" role="status">{compareMessage}</p>
+      <strong>상품 비교 {compareIds.length}/3</strong><ul className="compare-selection-list">{compareIds.map((id) => <li key={id}>{compareThumbnails[id] ? <CatalogImage src={compareThumbnails[id]} alt="" className="compare-selection-image" /> : null}<span>{compareNames[id] ?? `상품 #${id}`}</span><button className="compare-remove" type="button" onClick={() => toggleCompare(id, compareNames[id] ?? `상품 #${id}`)} aria-label={`${compareNames[id] ?? `상품 #${id}`} 비교에서 제거`}>×</button></li>)}</ul><div className="button-row"><button className="button button-secondary" type="button" onClick={() => { setCompareIds([]); setCompareNames({}); setCompareThumbnails({}); setCompareMessage(null); }}>전체 해제</button><button className="button button-primary" type="button" disabled={compareIds.length < 2} onClick={() => {
+      saveComparison();
+      router.push(comparisonHref(compareIds));
+    }}>비교하기</button></div></aside> : null}
   </div>;
 }
 
@@ -171,7 +239,11 @@ function FilterChips({ filters, metadata, onChange, onReset }: { filters: Produc
     chips.push({ key, label: `${labels[key]}: ${display}`, remove: () => onChange({ [key]: undefined }) });
   }
   filters.facet?.forEach((value, index) => chips.push({ key: `facet-${index}`, label: value, remove: () => onChange({ facet: filters.facet?.filter((_, itemIndex) => itemIndex !== index) }) }));
-  return chips.length ? <div className="catalog-filter-chips" aria-label="선택한 필터">{chips.map((chip) => <button key={chip.key} type="button" onClick={chip.remove} aria-label={`${chip.label} 필터 제거`}>{chip.label} <span aria-hidden="true">×</span></button>)}<button type="button" onClick={onReset}>전체 초기화</button></div> : null;
+  if (!chips.length) return null;
+  return <div className="catalog-filter-chips" aria-label="선택한 필터">
+    {chips.map((chip) => <button key={chip.key} type="button" onClick={chip.remove} aria-label={`${chip.label} ${chip.key === "q" ? "검색어" : "필터"} 제거`}>{chip.label} <span aria-hidden="true">×</span></button>)}
+    {chips.some((chip) => chip.key !== "q") ? <button type="button" onClick={onReset}>필터 초기화</button> : null}
+  </div>;
 }
 
 function activeFilterCount(filters: ProductFilters): number {
