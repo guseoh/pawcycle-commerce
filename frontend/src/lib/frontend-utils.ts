@@ -1,3 +1,5 @@
+import type { CartItem } from "./commerce-types.ts";
+
 export const PRODUCTS_PATH = "/products";
 
 const SAFE_RETURN_PATH = /^(?:\/|\/products(?:\/[1-9]\d*)?|\/subscriptions(?:\/(?:new|[1-9]\d*))?|\/orders(?:\/[1-9]\d*)?|\/notifications|\/wishlist|\/cart|\/checkout(?:\/success)?|\/addresses|\/billing-methods|\/pets|\/my)$/;
@@ -137,6 +139,13 @@ export function subscriptionIssueCopy(value: string): string {
     STOCK_UNAVAILABLE: "이번 배송 추가 상품의 재고를 확인해 주세요.",
   };
   return ownLabel(labels, value, "정기배송을 계속하려면 확인이 필요한 항목이 있어요.");
+}
+
+export function cartStockGuidance({ purchasable, availableQuantity, quantity }: Pick<CartItem, "purchasable" | "availableQuantity" | "quantity">) {
+  if (purchasable) return { canAdjust: true, message: `재고 ${availableQuantity.toLocaleString()}개 · 구매 가능` };
+  if (availableQuantity === 0) return { canAdjust: false, message: "현재 품절입니다. 주문하려면 이 상품을 삭제해 주세요." };
+  if (availableQuantity < quantity) return { canAdjust: true, message: `현재 재고 ${availableQuantity.toLocaleString()}개 · 수량을 줄여 적용하거나 상품을 삭제해 주세요.` };
+  return { canAdjust: false, message: "현재 구매할 수 없는 상품입니다. 주문하려면 이 상품을 삭제해 주세요." };
 }
 
 export function cartQuantityError(value: string): string | null {

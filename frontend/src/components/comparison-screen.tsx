@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ErrorState, LoadingState } from "@/components/async-state";
+import { EmptyState, ErrorState, LoadingState } from "@/components/async-state";
 import { ApiError } from "@/lib/api";
 import { formatComparisonFacets } from "@/lib/comparison-presentation";
 import { productComparisonApi, type ProductComparisonFact, type ProductComparisonResponse } from "@/lib/product-comparison-api";
@@ -52,8 +52,10 @@ export function ComparisonScreen({ productIdValues }: { productIdValues: readonl
 
   return <section className="comparison-screen"><header className="page-heading"><p className="eyebrow">Compare products</p><h1>상품 비교</h1><p>상품 정보를 나란히 확인하고 우리 아이에게 맞는 선택을 찾아보세요.</p></header>
     {state.status === "loading" ? <LoadingState>상품 비교 정보를 불러오고 있습니다.</LoadingState> : null}
-    {state.status === "error" ? <ErrorState title="상품을 비교할 수 없습니다." message={state.message}><Link className="button button-secondary" href="/products">상품 목록으로</Link></ErrorState> : null}
-    {state.status === "success" ? <ComparisonResult data={state.data} /> : null}
+    {productIdValues.length === 0 ? <EmptyState title="비교할 상품을 선택해 주세요." message="상품 목록에서 ‘상품 비교’를 누르고 상품을 2~3개 선택하세요.">
+      <Link className="button button-primary" href="/products">상품 목록으로</Link>
+    </EmptyState> : state.status === "error" ? <ErrorState headingLevel={2} title="상품을 비교할 수 없습니다." message={state.message}><Link className="button button-secondary" href="/products">상품 목록으로</Link></ErrorState> : null}
+    {productIdValues.length > 0 && state.status === "success" ? <ComparisonResult data={state.data} /> : null}
   </section>;
 }
 

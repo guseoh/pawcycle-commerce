@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { cartQuantityError, cartQuantityForUpdate } from "../lib/frontend-utils.ts";
+import { cartQuantityError, cartQuantityForUpdate, cartStockGuidance, formatIsoLocalDate } from "../lib/frontend-utils.ts";
 
 const cartSource = readFileSync(new URL("../app/cart/page.tsx", import.meta.url), "utf8");
 const subscriptionSource = readFileSync(new URL("./subscription-detail.tsx", import.meta.url), "utf8");
@@ -65,6 +65,59 @@ test("구독 변경·배송지·새 구독은 서버 허용 범위와 명시적 
   assert.match(subscriptionSource, /이 플랜으로 변경/);
   assert.match(subscriptionStartSource, /preferredCycle !== null .* : null/);
   assert.match(subscriptionStartSource, /startQuery\.fromOrderId !== null/);
+});
+
+test("품절 상품이 포함된 요약은 서버 금액을 유지하며 결제액과 구분한다", () => {
+  assert.match(cartSource, /unavailableItems\.every\(item => item\.availableQuantity === 0\)/);
+  assert.match(cartSource, /allSoldOut \? <Link [^>]*href="\/products">상품 둘러보기/);
+  assert.match(cartSource, /blocked \? .*담긴 상품 기준 금액.*formatPrice\(pricing\.paymentAmount\)/);
+  assert.match(cartSource, /blocked \|\| hasUnappliedQuantity \? <>[\s\S]*?disabled aria-describedby="cart-checkout-blocked-reason"/);
+});
+
+test("비교 모드의 선택란이 담기보다 먼저 오고 고정 막대가 가린 포커스를 드러낸다", () => {
+  assert.match(productCardSource, /className="compare-toggle"[\s\S]*className="catalog-quick-purchase"/);
+  assert.match(productsSource, /bounds\.bottom.*tray\.getBoundingClientRect\(\)\.top/);
+  assert.match(productsSource, /window\.scrollBy/);
+});
+
+test("장바구니는 품절과 수량 부족, 그 밖의 구매 불가 상태에 맞는 조치만 안내한다", () => {
+  const blocked = { purchasable: false, quantity: 3 };
+  const empty = cartStockGuidance({ ...blocked, availableQuantity: 0 });
+  assert.equal(empty.canAdjust, false);
+  assert.match(empty.message, /품절.*삭제/);
+  assert.doesNotMatch(empty.message, /수량/);
+
+  const partial = cartStockGuidance({ ...blocked, availableQuantity: 2 });
+  assert.equal(partial.canAdjust, true);
+  assert.match(partial.message, /2개.*줄여/);
+  const unavailable = cartStockGuidance({ ...blocked, availableQuantity: 3 });
+  assert.equal(unavailable.canAdjust, false);
+  assert.doesNotMatch(unavailable.message, /품절|줄여/);
+  assert.equal(cartStockGuidance({ ...blocked, purchasable: true, availableQuantity: 3 }).canAdjust, true);
+  assert.match(cartSource, /canAdjust \? <label/);
+  assert.match(cartSource, /canAdjust \? <button/);
+});
+
+test("상세는 선택 수량과 단가를 구분하고 장바구니에서 수량 적용 전 금액을 표시한다", () => {
+  for (const source of [purchasePanelSource, productDetailSource]) {
+    assert.match(source, /<CatalogPrice perItem price=\{selectedSku\.price\}/);
+  }
+  assert.match(productCardSource, /perItem && price !== null.*개당/);
+  assert.match(purchasePanelSource, /!quantityError.*props\.quantity\}개 선택/);
+  assert.match(cartSource, /hasUnappliedQuantity \? "변경 전 예상 금액" : "예상 결제 금액"/);
+  assert.match(cartSource, /quantityChanged \? "변경 전 상품 금액" : "상품 금액"/);
+});
+
+test("구독 확인은 현재와 다음 회차를 구분하고 날짜와 실행 동작을 명시한다", () => {
+  const dialog = subscriptionSource.slice(subscriptionSource.indexOf("{confirmation ? <CommerceOverlay"), subscriptionSource.indexOf("{shippingConfirmation ? <CommerceOverlay"));
+  assert.match(dialog, /현재 주기.*currentSnapshot\.deliveryCycleWeeks/);
+  assert.match(dialog, /subscription\.nextDelivery \? [\s\S]*다음 회차 주기.*nextDelivery\.deliveryCycleWeeks/);
+  assert.match(dialog, /formatIsoLocalDate\(subscription\.nextDelivery\.scheduledDate\)/);
+  assert.match(dialog, /formatIsoLocalDate\(String\(confirmation\.body\.scheduledDate\)\)/);
+  assert.equal(formatIsoLocalDate("2027-01-15"), "2027. 1. 15.");
+  assert.match(subscriptionSource, /"reschedule-next": "주문일 변경"/);
+  assert.match(subscriptionSource, /"skip-next": "이번 회차 건너뛰기"/);
+  assert.match(dialog, /CONFIRM_LABEL\[confirmation\.command\]/);
 });
 
 test("장바구니 수량 입력은 최종 draft만 적용한다", () => {
@@ -229,6 +282,27 @@ test("홈은 Commerce 진입 흐름과 인증별 상태를 유지한다", () => 
   assert.match(globalStylesSource, /@media \(max-width: 480px\)/);
 });
 
+test("홈의 전체 상품 링크는 상품 목록 제목에 남기고 조건별 탐색 경로를 유지한다", () => {
+  const catalog = readFileSync(new URL("./home-catalog.tsx", import.meta.url), "utf8");
+  assert.match(catalog, /className="section-title".*href="\/products">전체 상품 보기/);
+  assert.match(catalogStylesSource, /\.shopping-home :is\(\.home-hero,\.home-discovery,\.empty-callout\) a\[href="\/products"\] \{ display:none/);
+  assert.match(homeSource, /petType=DOG.*petType=CAT/);
+});
+
+test("상품 카드 찜은 채움과 눌림 상태로 구분하고 갱신 중 중복 입력을 막는다", () => {
+  assert.match(productCardSource, /fill=\{saved \? "currentColor" : "none"\}/);
+  assert.match(productCardSource, /aria-pressed=\{loadedFor === auth.memberId \? saved : undefined\}/);
+  assert.match(productCardSource, /aria-disabled=\{pending \|\| undefined\}/);
+  assert.match(productCardSource, /auth.status !== "authenticated" \|\| pending\) return;/);
+  assert.match(catalogStylesSource, /catalog-quick-purchase button\.button:enabled \{[^}]*background:var\(--brand\)/);
+});
+
+test("내 정기배송 목록의 메뉴와 상세·신청 복귀 링크가 같은 이름을 쓴다", () => {
+  for (const source of [layoutSource, mySource]) assert.match(source, /"\/subscriptions", "내 정기배송"/);
+  for (const source of [subscriptionSource, subscriptionStartSource]) assert.match(source, /href=\{basePath\}>← 내 정기배송/);
+  assert.doesNotMatch(subscriptionListSource + subscriptionSource, /내 구독/);
+});
+
 test("카탈로그 카드는 실제 상품 링크와 일관된 이미지·페이지 상태를 제공한다", () => {
   assert.match(productCardSource, /className="product-card-media"/);
   assert.match(productCardSource, /aria-label=\{`\$\{productName\} 상품 상세 보기`\}/);
@@ -242,6 +316,19 @@ test("카탈로그 카드는 실제 상품 링크와 일관된 이미지·페이
   assert.match(catalogStylesSource, /\.catalog-product-card \.product-card-media\s*\{[^}]*aspect-ratio:\s*1/);
   assert.match(catalogStylesSource, /\.product-card-media > \.product-thumbnail\s*\{[^}]*object-fit:contain/);
   assert.match(globalStylesSource, /\.pagination-row \{ display: flex/);
+});
+
+test("검색어는 개별 제거하고 추가 조건이 있을 때만 필터 초기화를 표시한다", () => {
+  assert.match(productsSource, /chips\.some\(\(chip\) => chip\.key !== "q"\).*onClick=\{onReset\}>필터 초기화/);
+  assert.match(productsSource, /catalogHref\(\{ q: filters\.q, sort: filters\.sort, size: filters\.size, page: 0 \}\)/);
+  assert.doesNotMatch(productsSource, /onClick=\{onReset\}>전체 초기화/);
+});
+
+test("정기배송 신청 요약은 내용과 화면 높이가 바뀔 때 고정 가능 여부를 다시 확인한다", () => {
+  assert.match(subscriptionStartSource, /ref=\{observeReviewSize\} className="subscription-review"/);
+  assert.match(subscriptionStartSource, /new ResizeObserver\(update\)/);
+  assert.match(subscriptionStartSource, /window\.removeEventListener\("resize", update\)/);
+  assert.match(shoppingStylesSource, /@media \(min-width:1024px\)\s*\{\s*\.subscription-start \.subscription-review\[data-fits-viewport\] \{ position:sticky/);
 });
 
 test("데스크톱 헤더·목록·PDP는 승인된 R1 폭·열 수를 유지한다", () => {
@@ -296,12 +383,27 @@ test("My는 snapshot과 관리 기능을 별도 hierarchy로 제공한다", () =
   assert.match(globalStylesSource, /\.management-grid/);
 });
 
+test("고객 화면의 탭 제목에는 경로 식별자를 넣지 않고 하나의 제목만 렌더링한다", () => {
+  assert.match(layoutSource, /<title>\{pageTitle\(pathname\)\}<\/title>/);
+  assert.doesNotMatch(layoutSource, /title: "PawCycle Commerce"/);
+  assert.match(layoutSource, /"\/subscriptions\/new": "정기배송 신청"/);
+});
+
+test("비교 진입과 빈 목록은 중립적인 안내를 사용하고 오류만 경고한다", () => {
+  const comparison = readFileSync(new URL("./comparison-screen.tsx", import.meta.url), "utf8");
+  assert.match(comparison, /productIdValues\.length === 0 \? <EmptyState/);
+  assert.match(comparison, /state\.status === "error" \? <ErrorState/);
+  for (const page of [cartSource, orderListSource, subscriptionListSource, wishlistSource, productsSource]) {
+    assert.match(page, /<EmptyState /);
+  }
+});
+
 test("주문과 정기배송 empty state는 다음 행동과 사용자 가치를 안내한다", () => {
   assert.match(orderListSource, /아직 주문한 상품이 없어요/);
   assert.match(orderListSource, /상품 둘러보기/);
   assert.match(subscriptionListSource, /아직 시작한 정기배송이 없어요/);
   assert.match(subscriptionListSource, /일반 구매와 달리 선택한 플랜을 정해진 주기에 맞춰 받을 수 있어요/);
-  assert.match(subscriptionListSource, /href="\/products"/);
+  assert.match(subscriptionListSource, /<EmptyState[^>]+>\s*<Link [^>]*href="\/subscriptions\/new"/);
   assert.match(globalStylesSource, /\.empty-state-panel/);
 });
 
@@ -354,4 +456,16 @@ test("고객 결제 화면은 내부 provider·test 구현 용어 대신 결과�
   assert.match(billingSource, /현재 결제수단 등록을 완료할 수 없습니다/);
   assert.match(checkoutSource, /예상 결제 금액/);
   assert.match(tossPaymentWidgetSource, /현재 결제를 진행할 수 없습니다/);
+});
+
+test("비교 제한 안내를 고정 바에서 알리고 비회원 담기 전에 로그인을 안내한다", () => {
+  assert.match(productsSource, /<aside ref=\{compareTray\}[^>]*>\s*<p className="compare-selection-message" role="status">/);
+  assert.match(purchasePanelSource, /props\.wishlistLoginHref \? <button[^>]*>.*로그인 후 장바구니에 담기/);
+});
+
+test("바로 담기 처리 중에도 버튼 포커스를 유지하고 중복 요청을 막는다", () => {
+  const quick = productCardSource.slice(productCardSource.indexOf("function CatalogQuickPurchase"));
+  assert.match(quick, /aria-disabled=\{busy \|\| undefined\} aria-busy=\{busy\}/);
+  assert.match(quick, /if \(busy\) return;/);
+  assert.doesNotMatch(quick, /\sdisabled=\{busy\}/);
 });

@@ -54,8 +54,9 @@ export function CatalogImage({ src, alt, className = "", eager = false }: { src:
     : <span className={`image-placeholder ${className}`} role={alt ? "img" : undefined} aria-label={alt ? `${alt}: 상품 이미지를 준비 중입니다` : undefined} aria-hidden={alt ? undefined : true}><span>이미지 준비 중</span></span>;
 }
 
-export function CatalogPrice({ price, compareAtPrice, discountRate }: { price: number | null; compareAtPrice?: number | null; discountRate?: number | null }) {
+export function CatalogPrice({ price, compareAtPrice, discountRate, perItem }: { perItem?: boolean; price: number | null; compareAtPrice?: number | null; discountRate?: number | null }) {
   return <span className="catalog-price">
+    {perItem && price !== null ? <span className="unit-label">개당</span> : null}
     <strong>{price === null ? "가격 확인 필요" : formatPrice(price)}</strong>
     {compareAtPrice != null && price != null && compareAtPrice > price ? <del><span className="sr-only">원가 </span>{formatPrice(compareAtPrice)}</del> : null}
     {discountRate != null && discountRate > 0 ? <span className="catalog-discount"><span className="sr-only">할인율 </span>{discountRate}%</span> : null}
@@ -104,9 +105,15 @@ function CatalogWishlistButton({ productId, productName }: { productId: number; 
   }, [message]);
 
   if (auth.status === "anonymous") return <Link href={buildLoginHref(`/products/${productId}`)} aria-label={`${productName} 찜, 로그인 필요`}><HeartIcon saved={false} /></Link>;
+  const pending = loadedFor !== auth.memberId || busy;
   return <>
-    <button type="button" aria-pressed={loadedFor === auth.memberId ? saved : undefined} aria-label={`${productName} ${saved ? "위시리스트에서 제거" : "위시리스트에 저장"}`} disabled={loadedFor !== auth.memberId || busy || auth.status !== "authenticated"} onClick={() => {
-      if (auth.status !== "authenticated") return;
+    <button type="button"
+      aria-pressed={loadedFor === auth.memberId ? saved : undefined}
+      aria-label={`${productName} 찜`}
+      disabled={auth.status !== "authenticated"}
+      aria-disabled={pending || undefined}
+      aria-busy={pending} onClick={() => {
+      if (auth.status !== "authenticated" || pending) return;
       setBusy(true); setMessage(null);
       const memberId = auth.memberId;
       void auth.executeWithCsrf((csrf) => saved ? wishlistApi.remove(productId, csrf) : wishlistApi.add(productId, csrf)).then(() => {
@@ -114,13 +121,13 @@ function CatalogWishlistButton({ productId, productName }: { productId: number; 
         setSaved(next);
         const entry = memberId === null ? null : wishlistEntry(memberId);
         if (entry?.ids) { if (next) entry.ids.add(productId); else entry.ids.delete(productId); }
-        setMessage(next ? "위시리스트에 저장했어요." : "위시리스트에서 제거했어요.");
+        setMessage(next ? "찜한 상품에 추가했어요." : "찜을 해제했어요.");
         notifyCommerceChanged();
       }).catch((error: unknown) => {
         if (error instanceof ApiError && error.code === "AUTH_REQUIRED") auth.markAnonymous();
         setMessage(error instanceof ApiError ? error.message : "위시리스트를 변경하지 못했어요.");
       }).finally(() => setBusy(false));
-    }}>{loadedFor !== auth.memberId || busy ? <span aria-hidden="true">…</span> : <HeartIcon saved={saved} />}</button>
+    }}>{pending ? <span aria-hidden="true">…</span> : <HeartIcon saved={saved} />}</button>
     {message ? <span className="catalog-card-message" role="status">{message}</span> : null}
   </>;
 }
@@ -137,7 +144,7 @@ function CatalogQuickPurchase({ product, productName, href }: { product: Product
   if (auth.status !== "authenticated") return <Link className="button button-secondary" href={href}>상품 보기</Link>;
 
   return <>
-    <button className="button button-secondary" type="button" disabled={busy} onClick={() => {
+    <button className="button button-secondary" type="button" aria-disabled={busy || undefined} aria-busy={busy} onClick={() => {
       if (busy) return;
       setBusy(true); setMessage(null);
       void auth.executeWithCsrf((csrf) => cartApi.add(singleSku.skuId, 1, csrf)).then(() => {
@@ -171,8 +178,9 @@ export function CatalogProductCard({ product, compareSelected = false, onCompare
       <div className="catalog-card-facts">{product.reviewCount > 0 && product.averageRating != null ? <p className="catalog-rating"><span aria-hidden="true">★ </span><span className="sr-only">평점 </span>{product.averageRating}<span className="catalog-rating-count"> · 리뷰 {product.reviewCount.toLocaleString()}개</span></p> : null}
       <div className="card-meta">{product.hasSubscribableSku ? <span className="tag">정기배송 가능</span> : null}</div></div>
     </div>
-    <footer className="catalog-card-utilities"><div className="catalog-quick-purchase"><CatalogQuickPurchase product={product} productName={productName} href={href} /></div>
+    <footer className="catalog-card-utilities">
     {onCompare ? <div className="catalog-card-actions"><label className="compare-toggle"><input type="checkbox" checked={compareSelected} onChange={onCompare} aria-label={`${productName} 비교에 담기`} />비교에 담기</label></div> : null}
+    <div className="catalog-quick-purchase"><CatalogQuickPurchase product={product} productName={productName} href={href} /></div>
     </footer>
   </article>;
 }
